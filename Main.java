@@ -30,13 +30,13 @@ class Main{
                     //choose scheduler type -> morning or lunchtime
                     while(!valid){
                         System.out.println("Select one of the following options:");
-                        System.out.println("1 - Morning Schedule");
+                        System.out.println("1 - Schedule for specific time");
                         System.out.println("2 - Schedule for current time");
                         scheduleType = input.nextInt();
                         switch(scheduleType){
                             case 1:
                                 System.out.println("----------------------------------------------------------------------------------------");
-                                System.out.println("Morning schedule selected, initialization process started...");
+                                System.out.println("First option selected, initialization process is started...");
                                 System.out.println("Are you hitting the gym today? Please answer with yes or no");
                                 gym = input.next();
                                 while(falseInput){
@@ -57,7 +57,7 @@ class Main{
                                 break;
                             case 2:
                                 System.out.println("----------------------------------------------------------------------------------------");
-                                System.out.println("Current time schedule selected, initialization process started...");
+                                System.out.println("Second option selected, initialization process is started...");
                                 while(falseInput){
                                     System.out.println("Are you hitting the gym today? Please answer with yes or no");
                                     gym = input.next();
@@ -89,7 +89,7 @@ class Main{
                     Scheduler schedule;
                     //morning schedule
                     if(scheduleType == 1){
-                        System.out.println("At what time should I start to create your schedule? Please firstly submit the hours and then the minutes");
+                        System.out.println("At what time should I start to create your schedule?\nPlease submit the hours first and then the minutes (e.g. 12, then 0 for 12:00)");
                         hours = input.nextInt();
                         minutes = input.nextInt();
                         LocalTime startTime = LocalTime.of(hours,minutes);
@@ -108,10 +108,13 @@ class Main{
                             LocalTime sportTime = LocalTime.of(hours,minutes);
                             schedule = new Scheduler(startTime, totalSessions, sport, dinnerTime, lunchTime, sportTime);
                         }
-                        schedule = new Scheduler(startTime, totalSessions, sport, dinnerTime, lunchTime);
+                        else{
+                            schedule = new Scheduler(startTime, totalSessions, sport, dinnerTime, lunchTime);
+                        }
                     }
                     //noon schedule
                     else{
+                        System.out.println("For inputing the time, please submit the hours first and then the minutes (e.g. 12, then 0 for 12:00)");
                         LocalTime currTime = LocalTime.now();
                         LocalTime currTimeFiltered = currTime.withSecond(0).withNano(0);
                         System.out.println("When do you want to eat lunch?");
@@ -133,13 +136,14 @@ class Main{
                             schedule = new Scheduler(currTimeFiltered, totalSessions, sport, dinnerTime, lunchTime);
                         }
                     }
-                    //push initialization process to the top to hide it
-                    for(int i = 0; i < 8; i++){
-                        System.out.println();
-                    }
                     System.out.println("Great! Here is your today's schedule:");
                     //create schedule
-                    schedule.printTimeSchedule(pomodoro, breakTime, unitLength.value);
+                    if(scheduleType == 1){
+                        schedule.printMorningSchedule(pomodoro, breakTime, unitLength.value);
+                    }
+                    else{
+                        schedule.printTimeSchedule(pomodoro, breakTime, unitLength.value);
+                    }
                     break;
                 case 2:
                     //end screen

@@ -8,6 +8,7 @@ class Scheduler{
     LocalTime lunchTime;
     LocalTime sportTime;
     int totalSessions;
+    boolean overlap;
     boolean sport;
     boolean sportFin;
     boolean dinner;
@@ -24,6 +25,7 @@ class Scheduler{
         this.dinner = false;
         this.lunch = false;
         this.sportFin = false;
+        this.overlap = false;
     }
 
     public Scheduler(LocalTime currTime, int totalSessions, boolean sport, LocalTime dinnerTime, LocalTime lunchTime){
@@ -36,8 +38,15 @@ class Scheduler{
         this.dinner = false;
         this.lunch = false;
         this.sportFin = false;
+        this.overlap = false;
     }
-
+    public void printMorningSchedule(int pomodoro, int breakTime, int unitLength){
+        //print sessions until sleeping time is reached
+        printActivity(60, "Get Ready + Breakfast");
+        while(currSessionId < totalSessions){
+            printPomodoro(pomodoro, breakTime, unitLength);
+        }
+    }
     public void printTimeSchedule(int pomodoro, int breakTime, int unitLength){
         //print sessions until sleeping time is reached
         while(currSessionId < totalSessions){
@@ -65,7 +74,7 @@ class Scheduler{
             //Duration residualTime;
             //long rest;
             // schedule order: lunch -> sport -> dinner
-            if(lunchTime.isBefore(sportTime) && sportTime.isBefore(dinnerTime)){
+            if(!sport){
                 for(int i = 0; i < unit; i++){
                     // print one learning unit comprising x sessions 
                     if(currSessionId <= totalSessions-1){
@@ -77,7 +86,73 @@ class Scheduler{
                         // case 2: session breaks and lunch time can overlap -> if overlap just start lunchTime
                         if(!lunch){
                             overlapBreak(i, unit, minutes, lunch, "Lunch", lunchTime);
-                            break;
+                            if(overlap){
+                                overlap = false;
+                                break;
+                            }
+                            else{
+                                overlap = false;
+                                continue;
+                            }
+                        }
+                        
+                        // dinner time
+                        if(lunch){
+                            if(!dinner){
+                                overlapSession(minutes, dinner, "Dinner", dinnerTime);
+                            }
+                            else{
+                                printSession(50, currSessionId+1);
+                            }
+                        }
+    
+                        // consider edge case that because of fixed dinnerTime break can just be couple of minutes 
+                        // -> instead just start dinnerTime right away
+                        if(lunch){
+                            if(!dinner){
+                                overlapBreak(i, unit, minutes, dinner, "Dinner", dinnerTime);
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
+                            }
+                            else{
+                                //10 minutes break only if session is not the last session in the unit
+                                if(i < (unit-1)){
+                                    printActivity(10, "Break");
+                                }
+                                else{
+                                    printActivity(20, "Big Break");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else if(lunchTime.isBefore(sportTime) && sportTime.isBefore(dinnerTime)){
+                for(int i = 0; i < unit; i++){
+                    // print one learning unit comprising x sessions 
+                    if(currSessionId <= totalSessions-1){
+                        //lunch time
+                        // case 1: lunch time and session time overlap -> adapt session duration up to the time when lunch starts
+                        if(!lunch){
+                            overlapSession(minutes, lunch, "Lunch", lunchTime);
+                        }
+                        // case 2: session breaks and lunch time can overlap -> if overlap just start lunchTime
+                        if(!lunch){
+                            overlapBreak(i, unit, minutes, lunch, "Lunch", lunchTime);
+                            if(overlap){
+                                overlap = false;
+                                break;
+                            }
+                            else{
+                                overlap = false;
+                                continue;
+                            }
                         }
     
                         //sport time 
@@ -91,7 +166,14 @@ class Scheduler{
                         if(sport){
                             if(!sportFin){
                                 overlapBreak(i, unit, minutes, sportFin, "Gym", sportTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                         }
                         
@@ -99,7 +181,6 @@ class Scheduler{
                         if(lunch){
                             if(!dinner){
                                 overlapSession(minutes, dinner, "Dinner", dinnerTime);
-                                break;
                             }
                             else{
                                 printSession(50, currSessionId+1);
@@ -111,7 +192,14 @@ class Scheduler{
                         if(lunch){
                             if(!dinner){
                                 overlapBreak(i, unit, minutes, dinner, "Dinner", dinnerTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                             else{
                                 //10 minutes break only if session is not the last session in the unit
@@ -139,7 +227,14 @@ class Scheduler{
                         // case 2: session breaks and lunch time can overlap -> if overlap just start lunchTime
                         if(!lunch){
                             overlapBreak(i, unit, minutes, lunch, "Lunch", lunchTime);
-                            break;
+                            if(overlap){
+                                overlap = false;
+                                break;
+                            }
+                            else{
+                                overlap = false;
+                                continue;
+                            }
                         }
                         // dinner time
                         if(lunch){
@@ -153,7 +248,14 @@ class Scheduler{
                         if(lunch){
                             if(!dinner){
                                 overlapBreak(i, unit, minutes, dinner, "Dinner", dinnerTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                         }
 
@@ -161,7 +263,6 @@ class Scheduler{
                         if(sport){
                             if(!sportFin){
                                 overlapSession(minutes, sportFin, "Gym", sportTime);
-                                break;
                             }
                             else{
                                 printSession(50, currSessionId+1);
@@ -172,7 +273,14 @@ class Scheduler{
                         if(sport){
                             if(!sportFin){
                                 overlapBreak(i, unit, minutes, sportFin, "Gym", sportTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                             else{
                                 //10 minutes break only if session is not the last session in the unit
@@ -203,7 +311,14 @@ class Scheduler{
                         if(sport){
                             if(!sportFin){
                                 overlapBreak(i, unit, minutes, sportFin, "Gym", sportTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                         }
 
@@ -215,14 +330,20 @@ class Scheduler{
                         // case 2: session breaks and lunch time can overlap -> if overlap just start lunchTime
                         if(!lunch){
                             overlapBreak(i, unit, minutes, lunch, "Lunch", lunchTime);
-                            break;
+                            if(overlap){
+                                overlap = false;
+                                break;
+                            }
+                            else{
+                                overlap = false;
+                                continue;
+                            }
                         }
                         
                         // dinner time
                         if(lunch){
                             if(!dinner){
                                 overlapSession(minutes, dinner, "Dinner", dinnerTime);
-                                break;
                             }
                             else{
                                 printSession(50, currSessionId+1);
@@ -234,7 +355,14 @@ class Scheduler{
                         if(lunch){
                             if(!dinner){
                                 overlapBreak(i, unit, minutes, dinner, "Dinner", dinnerTime);
-                                break;
+                                if(overlap){
+                                    overlap = false;
+                                    break;
+                                }
+                                else{
+                                    overlap = false;
+                                    continue;
+                                }
                             }
                             else{
                                 //10 minutes break only if session is not the last session in the unit
@@ -248,15 +376,14 @@ class Scheduler{
                         }
                     }
                 }
-            }
-
-            
+            }      
     }
     private void overlapSession(int minutes, boolean activity, String action,LocalTime timePoint){
         Duration residualTime;
         long rest;
         if(!activity){
             if(currTime.plusMinutes(minutes).isAfter(timePoint)){
+                overlap = true;
                 residualTime = Duration.between(currTime, timePoint);
                 rest = residualTime.toMinutes() % 60;
                 if(rest == 0){
@@ -294,6 +421,7 @@ class Scheduler{
             if(!activity){
             //small session break overlaps with lunch -> just start lunchTime 
                 if(currTime.plusMinutes(10).isAfter(timePoint)){
+                    overlap = true;
                     printActivity(60, action);
                     switch(action){
                         case "Lunch":
@@ -319,6 +447,7 @@ class Scheduler{
             if(!activity){
             //big session break overlaps with lunch -> just start lunchTime 
                 if(currTime.plusMinutes(20).isAfter(timePoint)){
+                    overlap = true;
                     printActivity(60, action);
                     switch(action){
                         case "Lunch":
