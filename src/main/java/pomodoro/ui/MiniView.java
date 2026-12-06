@@ -1,10 +1,13 @@
 package pomodoro.ui;
 
 import javafx.animation.Animation;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
@@ -13,6 +16,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.stage.Stage;
 import javafx.util.Duration;
 
 /**
@@ -20,6 +24,7 @@ import javafx.util.Duration;
  * skip, and when a block runs out, the break prompt's choices. The full day screen is one click away.
  */
 final class MiniView {
+    static final double MIN_WIDTH = 220;
     private static final Color RED = Color.web("#B93A22");
     private static final Color GREEN = Color.web("#1F7A68");
     private static final Color INK = Color.web("#1B1A18");
@@ -57,11 +62,11 @@ final class MiniView {
         message.getStyleClass().add("row-label");
         message.setWrapText(true);
         message.setMinHeight(Region.USE_PREF_SIZE);
-        message.setMaxWidth(288);
 
         toggle.getStyleClass().add("primary");
         toggle.setId("mini-toggle");
         toggle.setPrefHeight(44);
+        toggle.setStyle("-fx-padding: 0 12 0 12;");      // tighter, so "Start break" fits at the smallest width
         toggle.setMaxWidth(Double.MAX_VALUE);
         toggle.setOnAction(e -> act(state::toggle));
         HBox.setHgrow(toggle, Priority.ALWAYS);
@@ -93,7 +98,12 @@ final class MiniView {
         root.setAlignment(Pos.TOP_CENTER);
         root.setPadding(new Insets(16));
         root.setPrefWidth(320);
-        root.setMinWidth(320);
+        root.setMinWidth(200);
+        message.maxWidthProperty().bind(root.widthProperty().subtract(32));
+        // the time grows and shrinks with the window width; width only, so the height it needs never depends on the height
+        time.styleProperty().bind(Bindings.createStringBinding(
+                () -> "-fx-font-size: " + Math.round(Math.max(30, Math.min(110, root.getWidth() / 6.5))) + "px;",
+                root.widthProperty()));
 
         Shortcuts.spaceToggles(root, () -> act(state::toggle));
         state.timer().addListener(this::refresh);
@@ -108,6 +118,38 @@ final class MiniView {
 
     VBox root() {
         return root;
+    }
+
+    /**
+     * Sets a stage up as the mini window: small, always on top, and resizable by its edges and corners.
+     * It cannot be made smaller than its content needs, and it grows when the break prompt opens.
+     */
+    void configure(Stage stage) {
+        stage.setTitle("pomo/day");
+        stage.setAlwaysOnTop(true);
+        stage.setResizable(true);
+        stage.setMinWidth(MIN_WIDTH);
+        Scene scene = new Scene(root);
+        scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
+        stage.setScene(scene);
+        onPrompt(stage::toFront);
+        onResize(() -> fitHeight(stage));
+        scene.widthProperty().addListener((obs, was, now) -> fitHeight(stage));
+        stage.setOnShown(e -> fitHeight(stage));
+    }
+
+    private void fitHeight(Stage stage) {
+        Platform.runLater(() -> {
+            Scene scene = stage.getScene();
+            if (scene == null || Double.isNaN(stage.getHeight())) {
+                return;
+            }
+            double needed = root.prefHeight(scene.getWidth()) + (stage.getHeight() - scene.getHeight());
+            stage.setMinHeight(needed);
+            if (stage.getHeight() < needed) {
+                stage.setHeight(needed);
+            }
+        });
     }
 
     void dispose() {

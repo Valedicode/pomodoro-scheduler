@@ -19,6 +19,8 @@ final class Fx {
         } catch (RuntimeException | UnsatisfiedLinkError noDisplay) {
             Assumptions.abort("JavaFX cannot start here: " + noDisplay);
         }
+        // a test that opens and closes a window must not shut the toolkit down for the tests after it
+        Platform.setImplicitExit(false);
     }
 
     static <T> T call(Supplier<T> work) {
