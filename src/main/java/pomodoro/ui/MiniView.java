@@ -78,6 +78,7 @@ final class MiniView {
         skip.setAccessibleText("Skip this block");
         skip.setGraphic(Icons.ink("skip", 18));
         skip.setOnAction(e -> act(state::skip));
+        skip.setTooltip(new javafx.scene.control.Tooltip("Skip: drops this block, it does not count"));
         HBox controls = new HBox(8, toggle, skip);
         controls.setAlignment(Pos.CENTER);
 
@@ -202,6 +203,7 @@ final class MiniView {
         toggle.setText(prompting && p.startLabel() != null ? p.startLabel() : state.toggleLabel());
         toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 16));
         skip.setDisable(state.timer().isDayOver());
+        toggle.setDisable(state.waiting());
         if (prompting != promptShown) {
             promptShown = prompting;
             if (prompting) {

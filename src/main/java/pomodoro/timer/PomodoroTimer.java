@@ -99,6 +99,31 @@ public final class PomodoroTimer {
         return upcoming.isEmpty() ? null : upcoming.getFirst();
     }
 
+    /**
+     * Seconds until the next block may start: more than zero when the plan has it later than now,
+     * because a meal, the gym or an event is in the way. Zero when it can start right now.
+     */
+    public int secondsUntilNext() {
+        Block next = next();
+        if (next == null || (state != State.IDLE && state != State.PROMPT)) {
+            return 0;
+        }
+        return Math.max(0, next.start() * 60 - now());
+    }
+
+    /** The fixed block (meal, gym, event) the next block has to wait for, or null when it need not wait for one. */
+    public Block waitingFor() {
+        Block next = next();
+        if (secondsUntilNext() == 0 || next == null) {
+            return null;
+        }
+        int nowMinute = now() / 60;
+        return plan().blocks().stream()
+                .filter(b -> !b.kind().isTimed() && b.kind() != BlockKind.WAKE)
+                .filter(b -> b.start() < next.start() && b.end() > nowMinute)
+                .findFirst().orElse(null);
+    }
+
     public boolean isDayOver() {
         return (state == State.IDLE || state == State.PROMPT) && next() == null;
     }
@@ -150,8 +175,8 @@ public final class PomodoroTimer {
 
     /** Starts the next block now. Only from IDLE or PROMPT; ignored otherwise. */
     public void start() {
-        if (state != State.IDLE && state != State.PROMPT) {
-            return;
+        if ((state != State.IDLE && state != State.PROMPT) || secondsUntilNext() > 0) {
+            return;                                   // not startable, or a fixed block is in the way
         }
         Block next = next();
         if (next == null) {
@@ -216,6 +241,18 @@ public final class PomodoroTimer {
             }
         }
         changed();
+    }
+
+    /**
+     * Ends the running or paused block now and counts it, as if its time had run out: the break
+     * prompt opens. For a session that is done sooner than planned; use {@link #skip()} to drop one.
+     */
+    public void finishEarly() {
+        if (running == null) {
+            return;
+        }
+        runEnd = state == State.PAUSED ? pausedAt : now();
+        finishRunning();
     }
 
     /**

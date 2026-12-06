@@ -55,6 +55,7 @@ public final class DayView {
     private final Button toggle = new Button();
     private final Button reset = new Button();
     private final Button skip = new Button();
+    private final Button finish = new Button("Finish early");
     private final Label upNext = new Label();
 
     // today
@@ -212,12 +213,19 @@ public final class DayView {
         skip.setAccessibleText("Skip this block");
         skip.setGraphic(Icons.ink("skip", 18));
         skip.setOnAction(e -> act(state::skip));
+        skip.setTooltip(new javafx.scene.control.Tooltip("Skip: drops this block, it does not count"));
+        reset.setTooltip(new javafx.scene.control.Tooltip("Reset this block to the start"));
+        finish.getStyleClass().add("link");
+        finish.setId("timer-finish");
+        finish.setTooltip(new javafx.scene.control.Tooltip(
+                "Done sooner than planned: counts the session and offers the break"));
+        finish.setOnAction(e -> act(state::finishEarly));
         HBox controls = new HBox(10, reset, toggle, skip);
         controls.setAlignment(Pos.CENTER);
 
         upNext.getStyleClass().add("muted");
         upNext.setWrapText(true);
-        VBox box = new VBox(16, head, centered(ring), controls, upNext);
+        VBox box = new VBox(16, head, centered(ring), controls, centered(finish), upNext);
         box.getStyleClass().add("card");
         return box;
     }
@@ -360,6 +368,10 @@ public final class DayView {
         toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 18));
         reset.setDisable(timer.current() == null || timer.state() == State.PROMPT);
         skip.setDisable(timer.isDayOver());
+        toggle.setDisable(state.waiting());
+        boolean inBlock = timer.state() == State.RUNNING || timer.state() == State.PAUSED;
+        finish.setVisible(inBlock);
+        finish.setManaged(inBlock);
         String next = state.upNext();
         upNext.setText(next == null ? "" : next);
         upNext.setVisible(next != null);
