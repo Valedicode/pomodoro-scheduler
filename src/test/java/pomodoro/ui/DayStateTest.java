@@ -178,6 +178,19 @@ class DayStateTest {
     }
 
     @Test
+    void whileRunningTheClockTimeItEndsAtShowsUnderTheCountdown() {
+        assertNull(day.untilText());                              // not started: no end time yet
+
+        day.toggle();
+        assertEquals("until 09:15", day.untilText());             // started 08:25, 50 min
+        assertEquals("50 min focus\nuntil 09:15", day.ringSub());
+
+        day.toggle();                                             // paused: the end moves, so none is shown
+        assertNull(day.untilText());
+        assertEquals("50 min focus", day.ringSub());
+    }
+
+    @Test
     void aTopicReplacesTheDurationUnderTheTime() {
         day.setTopic(1, "  Linear algebra ");
 
