@@ -218,6 +218,19 @@ public final class DayState {
         return config.focus();
     }
 
+    /**
+     * Minutes from this block's start to the next fixed block (meal, gym, event, leisure), or to the
+     * finish time when none follows. Zero when it is not a length a session can have, so there is
+     * nothing sensible to "fill".
+     */
+    public int gapFrom(pomodoro.core.Block block) {
+        int end = timer.plan().blocks().stream()
+                .filter(b -> !b.kind().isTimed() && b.kind() != pomodoro.core.BlockKind.WAKE && b.start() >= block.end())
+                .mapToInt(pomodoro.core.Block::start).min().orElse(config.finishBy());
+        int gap = Math.min(end, config.finishBy()) - block.start();
+        return gap >= DayAdjustments.MIN_SESSION && gap <= DayAdjustments.MAX_SESSION ? gap : 0;
+    }
+
     /** The manual length of a session that has not started, or null when it has the usual length. */
     public Integer sessionLength(int session) {
         return adjustments.sessionLengths().get(session);
