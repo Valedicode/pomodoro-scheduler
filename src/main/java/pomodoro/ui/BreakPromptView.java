@@ -23,6 +23,8 @@ final class BreakPromptView extends StackPane {
     private final Label title = new Label();
     private final Label message = new Label();
     private final Label extendLabel = new Label();
+    private final Label warning = new Label();
+    private final java.util.Map<Integer, Button> quickButtons = new java.util.LinkedHashMap<>();
     private final Button primary = new Button();
     private int custom = 5;
 
@@ -47,12 +49,17 @@ final class BreakPromptView extends StackPane {
         });
 
         extendLabel.getStyleClass().add("muted");
+        warning.getStyleClass().add("problem");
+        warning.setId("prompt-extend-warning");
+        warning.setWrapText(true);
+        warning.setMinHeight(Region.USE_PREF_SIZE);
         FlowPane quick = new FlowPane(8, 8);
         for (int minutes : QUICK) {
             Button b = new Button("+" + minutes + " min");
             b.getStyleClass().add("outline");
             b.setId("prompt-extend-" + minutes);
             b.setOnAction(e -> onExtend.accept(minutes));
+            quickButtons.put(minutes, b);
             quick.getChildren().add(b);
         }
 
@@ -71,7 +78,7 @@ final class BreakPromptView extends StackPane {
         later.setId("prompt-dismiss");
         later.setOnAction(e -> onDismiss.run());
 
-        VBox card = new VBox(16, title, message, primary, new Region(), extendLabel, quick, otherRow, later);
+        VBox card = new VBox(16, title, message, primary, new Region(), extendLabel, quick, otherRow, warning, later);
         card.getStyleClass().add("prompt-card");
         card.setMaxWidth(460);
         card.setMaxHeight(Region.USE_PREF_SIZE);
@@ -92,6 +99,10 @@ final class BreakPromptView extends StackPane {
         primary.setUserData(hasNext ? "start" : null);
         primary.setDisable(p.startDisabled());
         extendLabel.setText("Need more time? Add minutes to this " + p.extendWhat() + ".");
+        warning.setText(p.extendNote() == null ? "" : p.extendNote());
+        warning.setVisible(p.extendNote() != null);
+        warning.setManaged(p.extendNote() != null);
+        quickButtons.forEach((minutes, b) -> b.setText((p.runsInto(minutes) ? "⚠ +" : "+") + minutes + " min"));
         if (!isVisible()) {
             setVisible(true);
             setManaged(true);

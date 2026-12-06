@@ -37,9 +37,19 @@ public final class DayState {
      * What the break prompt says. {@code startLabel} is null when nothing follows;
      * {@code extendWhat} is "session" or "break", whichever the extra time would go to.
      */
-    public record Prompt(String title, String message, String startLabel, String extendWhat, boolean startDisabled) {
+    public record Prompt(String title, String message, String startLabel, String extendWhat, boolean startDisabled,
+            String extendNote, int extendFree) {
+        public Prompt(String title, String message, String startLabel, String extendWhat, boolean startDisabled) {
+            this(title, message, startLabel, extendWhat, startDisabled, null, -1);
+        }
+
         public Prompt(String title, String message, String startLabel, String extendWhat) {
             this(title, message, startLabel, extendWhat, false);
+        }
+
+        /** True when adding this many minutes would run into the fixed block that is coming up. */
+        public boolean runsInto(int minutes) {
+            return extendFree >= 0 && minutes > extendFree;
         }
     }
 
@@ -502,8 +512,30 @@ public final class DayState {
                 + " at " + Minutes.format(n.start());
     }
 
-    /** What the break prompt should say, or null when it should not show. */
+    /** The fixed block (meal, gym, event, leisure) that starts next, if it has not started yet; else null. */
+    public Block fixedAhead() {
+        return timer.plan().blocks().stream()
+                .filter(b -> !b.kind().isTimed() && b.kind() != BlockKind.WAKE && b.start() * 60 >= clock.secondOfDay())
+                .min(java.util.Comparator.comparingInt(Block::start)).orElse(null);
+    }
+
+    /** What the break prompt should say, or null when it should not show. Adds the warning about a fixed block ahead. */
     public Prompt prompt() {
+        Prompt p = basePrompt();
+        Block fixed = p == null ? null : fixedAhead();
+        int free = fixed == null ? -1 : (fixed.start() * 60 - clock.secondOfDay()) / 60;
+        if (fixed == null || free > EXTEND_WARNING_WINDOW) {
+            return p;
+        }
+        String note = fixed.title() + " starts at " + Minutes.format(fixed.start()) + ", " + free
+                + " min from now. Adding more than that runs into it.";
+        return new Prompt(p.title(), p.message(), p.startLabel(), p.extendWhat(), p.startDisabled(), note, free);
+    }
+
+    /** A fixed block further ahead than this is not worth a warning about extending. */
+    private static final int EXTEND_WARNING_WINDOW = 60;
+
+    private Prompt basePrompt() {
         if (timer.state() != State.PROMPT) {
             return null;
         }

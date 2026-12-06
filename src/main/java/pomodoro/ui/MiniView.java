@@ -211,9 +211,14 @@ final class MiniView {
 
         DayState.Prompt p = state.prompt();
         boolean prompting = p != null;
-        message.setText(prompting ? p.title() + ". " + p.message() : "");
+        message.setText(prompting ? p.title() + ". " + p.message() + (p.extendNote() == null ? "" : " " + p.extendNote()) : "");
         setShown(message, prompting);
         setShown(extend, prompting);
+        for (javafx.scene.Node n : extend.getChildren()) {
+            Button b = (Button) n;
+            int minutes = Integer.parseInt(b.getId().substring("mini-extend-".length()));
+            b.setText((prompting && p.runsInto(minutes) ? "⚠ +" : "+") + minutes + " min");
+        }
         toggle.setText(prompting && p.startLabel() != null ? p.startLabel() : state.toggleLabel());
         toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 16));
         skip.setDisable(state.timer().isDayOver());
