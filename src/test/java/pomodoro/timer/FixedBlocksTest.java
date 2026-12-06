@@ -69,15 +69,13 @@ class FixedBlocksTest {
     }
 
     @Test
-    void whenTheBreakFitsBeforeTheMealItIsOffered() {
+    void noBreakIsOfferedRightBeforeAMeal() {
         openAt("11:25");
         timer.start();
-        runOut();                                              // ends 12:15, the 10 min break still fits before 12:30
+        runOut();                                              // ends 12:15, lunch at 12:30 is the rest, so no break
 
-        assertEquals("Start break", day.prompt().startLabel());
-        assertTrue(!day.waiting());
-        timer.start();
-        assertEquals(State.RUNNING, timer.state());
+        assertTrue(day.waiting());
+        assertEquals("Starts at 13:40", day.toggleLabel());
     }
 
     @Test

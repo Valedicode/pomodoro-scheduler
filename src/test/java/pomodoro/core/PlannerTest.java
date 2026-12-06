@@ -99,7 +99,7 @@ class PlannerTest {
                 "08:25-09:15 S1", "09:15-09:25 Break",
                 "09:25-10:15 S2", "10:15-10:25 Break",
                 "10:25-11:15 S3", "11:15-11:25 Break",
-                "11:25-12:15 S4", "12:15-12:25 Break",
+                "11:25-12:15 S4",
                 "12:30-13:30 Lunch",
                 "13:40-14:30 S5", "14:30-14:40 Break",
                 "14:40-15:30 S6", "15:30-15:40 Break",
@@ -214,7 +214,7 @@ class PlannerTest {
         Plan p = plan(CFG, withEvent(NORMAL, "Call", "10:00", "11:00"));
 
         List<Block> shortened = focusBlocks(p).stream().filter(Block::shortened).toList();
-        assertEquals(List.of(35, 30), shortened.stream().map(Block::duration).toList());
+        assertEquals(List.of(45, 40), shortened.stream().map(Block::duration).toList());
         assertEquals(8, p.placed());
         assertTrue(p.fitsCore());
         assertSane(p);
@@ -450,12 +450,12 @@ class PlannerTest {
     @Test
     void noBreakIsOwedOnceAFixedBlockHasPassedSinceTheLastSession() {
         // S7 ended at 16:30, then gym and dinner happened; back at 19:40 session 8 must be a full 50 minutes
-        List<Block> upToS7 = plan(CFG, NORMAL).queue().subList(0, 13);
+        List<Block> upToS7 = plan(CFG, NORMAL).queue().subList(0, 12);
         assertEquals(7, upToS7.getLast().session());
 
         Plan p = Planner.plan(CFG, NORMAL, upToS7, t("19:40"));
 
-        Block next = p.queue().get(13);
+        Block next = p.queue().get(12);
         assertEquals(BlockKind.FOCUS, next.kind());
         assertEquals(t("19:40"), next.start());
         assertEquals(50, next.duration());
@@ -501,9 +501,9 @@ class PlannerTest {
         assertEquals(t("12:00"), s1.start());
         assertEquals(t("12:20"), s1.end());
         assertTrue(s1.shortened());                              // shown as short, since it is under 50
-        assertEquals(t("12:30"), p.queue().get(1).end());        // the break after it fits before lunch
-        assertEquals(t("13:40"), p.queue().get(2).start());      // and session 2 has the usual length after it
-        assertEquals(50, p.queue().get(2).duration());
+        assertEquals(t("13:40"), p.queue().get(1).start());      // no break before lunch (lunch is the rest), then session 2
+        // and session 2 has the usual length after it
+        assertEquals(50, p.queue().get(1).duration());
     }
 
     @Test
@@ -520,5 +520,31 @@ class PlannerTest {
     void manualLengthsMustBeSensible() {
         assertThrows(IllegalArgumentException.class, () -> withLength(NORMAL, 1, 4));
         assertThrows(IllegalArgumentException.class, () -> withLength(NORMAL, 1, 181));
+    }
+
+    @Test
+    void noBreakIsPlacedRightBeforeAFixedBlock() {
+        // the fixed block is the rest: no break runs into lunch, the gym, dinner or an event
+        Plan p = plan(CFG, withEvent(NORMAL, "Call", "10:00", "11:00"));
+        List<Block> all = p.blocks();
+        for (int i = 0; i + 1 < all.size(); i++) {
+            Block b = all.get(i);
+            Block after = all.get(i + 1);
+            if ((b.kind() == BlockKind.BREAK || b.kind() == BlockKind.LONG_BREAK) && !after.kind().isTimed()) {
+                assertEquals(BlockKind.WAKE, after.kind(), b + " runs into " + after);
+            }
+        }
+    }
+
+    @Test
+    void aGapBeforeAMealCanBeFilledCompletelyByAManualSession() {
+        // 12:00 to lunch at 12:30: a 30 minute session fills it, and no break is squeezed in
+        DayAdjustments a = withLength(DayAdjustments.startingAt(CFG, t("12:00")), 1, 30);
+
+        Plan p = plan(CFG, a);
+
+        assertEquals(t("12:00"), p.queue().get(0).start());
+        assertEquals(t("12:30"), p.queue().get(0).end());
+        assertEquals(BlockKind.FOCUS, p.queue().get(1).kind());
     }
 }
