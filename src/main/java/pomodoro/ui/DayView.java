@@ -83,6 +83,7 @@ public final class DayView {
     private final BreakPromptView prompt;
     private final BlockEditorView editor;
     private final CelebrationView celebration = new CelebrationView();
+    private final java.util.function.Consumer<DayState.Celebration> celebrationListener = c -> celebration.play(c);
 
     public DayView(DayState state, Runnable onEditSetup, Runnable onMini) {
         this.state = state;
@@ -126,7 +127,7 @@ public final class DayView {
         page.setPadding(new Insets(0, 0, 24, 0));
 
         root.getChildren().addAll(page, prompt, editor, celebration);
-        state.setOnCelebrate(celebration::play);
+        state.addOnCelebrate(celebrationListener);
         Shortcuts.spaceToggles(root, () -> act(state::toggle));
         root.getStyleClass().add("page");
 
@@ -148,7 +149,7 @@ public final class DayView {
     /** Stops the clock that drives the screen. Call when the screen is replaced. */
     public void dispose() {
         ticker.stop();
-        state.setOnCelebrate(null);
+        state.removeOnCelebrate(celebrationListener);
         celebration.close();
     }
 

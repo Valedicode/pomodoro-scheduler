@@ -15,6 +15,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -31,7 +32,10 @@ final class MiniView {
     private static final Color GREEN = Color.web("#1F7A68");
 
     private final DayState state;
-    private final VBox root = new VBox(10);
+    private final VBox root = new VBox(10);                 // the content
+    private final StackPane frame = new StackPane(root);     // the content, with the celebration over it
+    private final CelebrationView celebration = new CelebrationView(true);
+    private final java.util.function.Consumer<DayState.Celebration> celebrationListener = c -> celebration.play(c);
     private final Timeline ticker;
 
     private final Circle dot = new Circle(5);
@@ -42,6 +46,8 @@ final class MiniView {
     private final Label message = new Label();
     private final Button toggle = new Button();
     private final Button skip = new Button();
+    private final Button finish = new Button("Finish early");
+    private boolean finishShown;
     private final HBox extend = new HBox(8);
     private boolean promptShown;
     private final ChangeListener<Boolean> themeListener = (obs, was, now) -> refresh();
@@ -79,6 +85,10 @@ final class MiniView {
         skip.setGraphic(Icons.ink("skip", 18));
         skip.setOnAction(e -> act(state::skip));
         skip.setTooltip(new javafx.scene.control.Tooltip("Skip: drops this block, it does not count"));
+        finish.getStyleClass().add("link");
+        finish.setId("mini-finish");
+        finish.setTooltip(new javafx.scene.control.Tooltip("Count this block as done now, at the time it ran"));
+        finish.setOnAction(e -> act(state::finishEarly));
         HBox controls = new HBox(8, toggle, skip);
         controls.setAlignment(Pos.CENTER);
 
@@ -98,7 +108,7 @@ final class MiniView {
 
         VBox centre = new VBox(2, time, sub);
         centre.setAlignment(Pos.CENTER);
-        root.getChildren().addAll(head, centre, message, controls, extend, expand);
+        root.getChildren().addAll(head, centre, message, controls, finish, extend, expand);
         root.setAlignment(Pos.TOP_CENTER);
         root.setPadding(new Insets(16));
         root.setPrefWidth(320);
@@ -111,7 +121,9 @@ final class MiniView {
                 () -> "-fx-font-size: " + Math.round(Math.max(30, Math.min(110, usableWidth() / 6.5))) + "px;",
                 root.widthProperty()));
 
-        Shortcuts.spaceToggles(root, () -> act(state::toggle));
+        frame.getChildren().add(celebration);
+        state.addOnCelebrate(celebrationListener);
+        Shortcuts.spaceToggles(frame, () -> act(state::toggle));
         Theme.darkProperty().addListener(new WeakChangeListener<>(themeListener));
         state.timer().addListener(this::refresh);
         ticker = new Timeline(new KeyFrame(Duration.millis(250), e -> {
@@ -123,8 +135,8 @@ final class MiniView {
         refresh();
     }
 
-    VBox root() {
-        return root;
+    StackPane root() {
+        return frame;
     }
 
     private double usableWidth() {
@@ -140,7 +152,7 @@ final class MiniView {
         stage.setAlwaysOnTop(true);
         stage.setResizable(true);
         stage.setMinWidth(MIN_WIDTH);
-        Scene scene = new Scene(root);
+        Scene scene = new Scene(frame);
         scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
         Theme.attach(scene);
         stage.setScene(scene);
@@ -166,6 +178,8 @@ final class MiniView {
 
     void dispose() {
         ticker.stop();
+        state.removeOnCelebrate(celebrationListener);
+        celebration.close();
     }
 
     /** Called when the prompt opens, so the window can come to the front. */
@@ -204,6 +218,12 @@ final class MiniView {
         toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 16));
         skip.setDisable(state.timer().isDayOver());
         toggle.setDisable(state.waiting());
+        boolean inBlock = state.running() || state.timer().state() == pomodoro.timer.PomodoroTimer.State.PAUSED;
+        setShown(finish, inBlock);
+        if (inBlock != finishShown) {
+            finishShown = inBlock;
+            onResize.run();
+        }
         if (prompting != promptShown) {
             promptShown = prompting;
             if (prompting) {

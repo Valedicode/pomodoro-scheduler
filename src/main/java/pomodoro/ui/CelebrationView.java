@@ -48,7 +48,15 @@ final class CelebrationView extends StackPane {
     private String fullText = "";
 
     CelebrationView() {
+        this(false);
+    }
+
+    /** Compact is for the small timer window: the same scene at about half the size. */
+    CelebrationView(boolean compact) {
         getStyleClass().add("celebration-scrim");
+        if (compact) {
+            getStyleClass().add("celebration-compact");
+        }
         setId("celebration");
 
         stage.setMinSize(STAGE_W, STAGE_H);
@@ -63,10 +71,15 @@ final class CelebrationView extends StackPane {
         StackPane.setAlignment(more, Pos.BOTTOM_RIGHT);
         StackPane box = new StackPane(text, more);
         box.getStyleClass().add("dialogue-box");
-        box.setMaxWidth(440);
+        box.setMaxWidth(compact ? 190 : 440);
         box.setMinHeight(Region.USE_PREF_SIZE);
 
-        VBox column = new VBox(8, stage, box);
+        if (compact) {
+            stage.setScaleX(0.52);
+            stage.setScaleY(0.52);
+        }
+        // a Group reports the scaled size to the layout, so the small stage takes only the room it needs
+        VBox column = new VBox(8, compact ? new Group(stage) : stage, box);
         column.setAlignment(Pos.CENTER);
         column.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 

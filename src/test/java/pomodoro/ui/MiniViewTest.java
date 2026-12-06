@@ -103,6 +103,34 @@ class MiniViewTest {
     }
 
     @Test
+    void finishEarlyIsOnlyThereWhileABlockRunsAndCountsTheSession() {
+        assertFalse(visible("mini-finish"));
+        click("mini-toggle");
+        assertTrue(visible("mini-finish"));
+        seconds += 20 * 60;
+
+        click("mini-finish");
+
+        assertEquals(State.PROMPT, day.timer().state());
+        assertEquals(1, day.coreDone());
+        assertFalse(visible("mini-finish"));
+        assertTrue(visible("mini-extend-5"));
+    }
+
+    @Test
+    void aFinishedSessionCelebratesInTheSmallWindowToo() {
+        javafx.scene.Node celebration = Fx.call(() -> view.root().lookup("#celebration"));
+        assertFalse(Fx.call(celebration::isVisible));
+        click("mini-toggle");
+
+        runOut();
+
+        assertTrue(Fx.call(celebration::isVisible));
+        Fx.run(() -> celebration.getOnMouseClicked().handle(null));      // a click closes it
+        assertFalse(Fx.call(celebration::isVisible));
+    }
+
+    @Test
     void openFullDayCallsBack() {
         click("mini-expand");
 
