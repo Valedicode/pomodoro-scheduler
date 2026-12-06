@@ -1,0 +1,423 @@
+package pomodoro.ui;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import pomodoro.core.Block;
+import pomodoro.core.BlockKind;
+import pomodoro.core.DayAdjustments;
+import pomodoro.core.DayConfig;
+import pomodoro.core.DayType;
+import pomodoro.core.FixedEvent;
+import pomodoro.core.Goal;
+import pomodoro.core.Meal;
+import pomodoro.core.Minutes;
+import pomodoro.core.Plan;
+import pomodoro.session.CompletedSession;
+import pomodoro.session.SessionStore;
+import pomodoro.timer.PomodoroTimer;
+import pomodoro.timer.PomodoroTimer.State;
+import pomodoro.timer.TimeSource;
+
+/**
+ * Everything the day screen shows and does, as plain data and text, so it can be tested without JavaFX.
+ * It owns today's adjustments and session topics, and hands them to the timer. The view only draws it.
+ */
+public final class DayState {
+    public enum Phase { FOCUS, BREAK, DONE }
+
+    public record MealChip(String id, String label, boolean skipped, boolean auto) {}
+
+    public record Pip(boolean done, boolean current, boolean stretch) {}
+
+    /**
+     * What the break prompt says. {@code startLabel} is null when nothing follows;
+     * {@code extendWhat} is "session" or "break", whichever the extra time would go to.
+     */
+    public record Prompt(String title, String message, String startLabel, String extendWhat) {}
+
+    public static final int PUSH_STEP = 30;
+    public static final int MAX_PUSH = 180;
+
+    private final DayConfig config;
+    private final PomodoroTimer timer;
+    private final SessionStore store;
+    private final Map<Integer, String> topics = new HashMap<>();
+    private DayAdjustments adjustments;
+    private int eventCounter;
+    private boolean sound = true;
+    private Runnable onBlockEnd = () -> {};
+    private State lastState;
+
+    public DayState(DayConfig config, TimeSource time, SessionStore store) {
+        this.config = config;
+        this.store = store;
+        this.adjustments = DayAdjustments.startingAt(config, time.secondOfDay() / 60);
+        this.timer = new PomodoroTimer(config, adjustments, time, store);
+        this.lastState = timer.state();
+        timer.addListener(this::watchForBlockEnd);
+    }
+
+    /** Whether the end of a block makes a sound. On by default. */
+    public boolean soundEnabled() {
+        return sound;
+    }
+
+    public void setSoundEnabled(boolean on) {
+        sound = on;
+    }
+
+    /** What to do when a block runs out, if sound is on. The view plays the chime; tests count calls. */
+    public void setOnBlockEnd(Runnable action) {
+        onBlockEnd = action;
+    }
+
+    private void watchForBlockEnd() {
+        State now = timer.state();
+        if (now == State.PROMPT && lastState != State.PROMPT && sound) {
+            onBlockEnd.run();
+        }
+        lastState = now;
+    }
+
+    public PomodoroTimer timer() {
+        return timer;
+    }
+
+    public DayConfig config() {
+        return config;
+    }
+
+    public DayAdjustments adjustments() {
+        return adjustments;
+    }
+
+    // ---- today's adjustments ---------------------------------------------------------------
+
+    public void setDayType(DayType type) {
+        apply(copy(type, adjustments.wake(), adjustments.lateMinutes(), adjustments.dropStretch(),
+                adjustments.skippedMeals(), adjustments.events()));
+    }
+
+    /** Moves the start of the plan (minutes since midnight). Blocks already over by then drop out. */
+    public void setStart(int minutes) {
+        apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), minutes));
+    }
+
+    public void pushBack() {
+        apply(copy(adjustments.dayType(), adjustments.wake(), Math.min(MAX_PUSH, adjustments.lateMinutes() + PUSH_STEP),
+                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events()));
+    }
+
+    public void undoPush() {
+        apply(copy(adjustments.dayType(), adjustments.wake(), 0, adjustments.dropStretch(),
+                adjustments.skippedMeals(), adjustments.events()));
+    }
+
+    public void toggleDropStretch() {
+        apply(copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                !adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events()));
+    }
+
+    /** Skips or un-skips a meal. A meal skipped automatically because of a late wake-up cannot be toggled. */
+    public void toggleMeal(String id) {
+        if (isOver(id)) {
+            return;
+        }
+        Set<String> skipped = new HashSet<>(adjustments.skippedMeals());
+        if (!skipped.remove(id)) {
+            skipped.add(id);
+        }
+        apply(copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(), adjustments.dropStretch(),
+                skipped, adjustments.events()));
+    }
+
+    /** Adds a one-off event. The length is kept between 15 minutes and 8 hours, and the event ends by midnight. */
+    public void addEvent(String name, int start, int length) {
+        int begin = Math.max(0, Math.min(start, 24 * 60 - 15));
+        int end = Math.min(24 * 60, begin + Math.max(15, Math.min(480, length)));
+        String label = name == null || name.isBlank() ? "Event" : name.trim();
+        List<FixedEvent> events = new ArrayList<>(adjustments.events());
+        events.add(new FixedEvent("e" + (++eventCounter), label, begin, end));
+        apply(copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(), adjustments.dropStretch(),
+                adjustments.skippedMeals(), events));
+    }
+
+    public void removeEvent(String id) {
+        List<FixedEvent> events = new ArrayList<>(adjustments.events());
+        events.removeIf(e -> e.id().equals(id));
+        apply(copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(), adjustments.dropStretch(),
+                adjustments.skippedMeals(), events));
+    }
+
+    private DayAdjustments copy(DayType type, int wake, int late, boolean dropStretch, Set<String> skipped,
+            List<FixedEvent> events) {
+        return new DayAdjustments(type, wake, late, dropStretch, skipped, events, adjustments.startAt());
+    }
+
+    private void apply(DayAdjustments updated) {
+        adjustments = updated;
+        timer.setAdjustments(updated);
+    }
+
+    // ---- texts for the adjust panel --------------------------------------------------------
+
+    public String dayHint() {
+        Goal g = config.goals().get(adjustments.dayType());
+        String core = g.core() + " core session" + (g.core() == 1 ? "" : "s");
+        return switch (adjustments.dayType()) {
+            case NORMAL -> g.stretch() > 0 ? core + " plus " + g.stretch() + " stretch." : core + ", no stretch.";
+            case LIGHT -> (g.stretch() > 0 ? core + " plus " + g.stretch() + " stretch." : core + ", no stretch.")
+                    + " A longer free evening.";
+            case OFF -> core + (g.stretch() > 0 ? " plus " + g.stretch() + " stretch" : "")
+                    + ", then the day is yours.";
+        };
+    }
+
+    public int start() {
+        return adjustments.startAt();
+    }
+
+    public String startHint() {
+        List<String> over = config.meals().stream()
+                .filter(m -> isOver(m.id()))
+                .map(m -> m.title().toLowerCase())
+                .toList();
+        if (over.isEmpty()) {
+            return "The plan runs from here to " + Minutes.format(config.finishBy()) + ".";
+        }
+        return "Already over, so left out: " + String.join(" and ", over) + ".";
+    }
+
+    /** A meal that is not in the plan although it was not skipped on purpose: its time has passed. */
+    private boolean isOver(String mealId) {
+        if (adjustments.skippedMeals().contains(mealId)) {
+            return false;
+        }
+        Meal meal = config.meals().stream().filter(m -> m.id().equals(mealId)).findFirst().orElse(null);
+        return meal != null && timer.plan().blocks().stream()
+                .noneMatch(b -> b.kind() == BlockKind.MEAL && b.title().equals(meal.title()));
+    }
+
+    public String lateHint() {
+        int late = adjustments.lateMinutes();
+        return (late > 0 ? "Day pushed back " + late + " min. " : "Pushes the day back. ")
+                + "Sessions that no longer fit drop from the end, stretch first.";
+    }
+
+    public List<MealChip> mealChips() {
+        List<MealChip> chips = new ArrayList<>();
+        for (Meal m : config.meals()) {
+            boolean auto = isOver(m.id());
+            boolean manual = adjustments.skippedMeals().contains(m.id());
+            String label = auto ? m.title() + " already over"
+                    : manual ? m.title() + " skipped"
+                    : "Skip " + m.title().toLowerCase();
+            chips.add(new MealChip(m.id(), label, auto || manual, auto));
+        }
+        return chips;
+    }
+
+    public String planSummary(Plan plan) {
+        return plan.placed() + " session" + (plan.placed() == 1 ? "" : "s") + " planned · "
+                + plan.coreSessions() + " core"
+                + (plan.stretchSessions() > 0 ? " + " + plan.stretchSessions() + " stretch" : "")
+                + " · " + config.focus() + " min focus, " + config.shortBreak() + " min break";
+    }
+
+    /** A warning when fewer sessions fit than the core goal, else null. */
+    public String planWarning(Plan plan) {
+        return plan.fitsCore() ? null
+                : "Only " + plan.placed() + " of " + plan.coreTarget()
+                        + " core sessions fit today. Try a lighter day type or move an event.";
+    }
+
+    // ---- topics ----------------------------------------------------------------------------
+
+    public String topic(int session) {
+        return topics.getOrDefault(session, "");
+    }
+
+    public void setTopic(int session, String text) {
+        topics.put(session, text == null ? "" : text);
+    }
+
+    // ---- the timer card --------------------------------------------------------------------
+
+    /** The block the card is about: the running one, else the one that starts next; null when the day is over. */
+    private Block shown() {
+        State state = timer.state();
+        return state == State.RUNNING || state == State.PAUSED ? timer.current() : timer.next();
+    }
+
+    public Phase phase() {
+        Block b = shown();
+        if (b == null) {
+            return Phase.DONE;
+        }
+        return b.kind() == BlockKind.FOCUS ? Phase.FOCUS : Phase.BREAK;
+    }
+
+    public String phaseLabel() {
+        return switch (phase()) {
+            case DONE -> "Done for today";
+            case FOCUS -> timer.state() == State.PAUSED ? "Focus · paused" : "Focus";
+            case BREAK -> timer.state() == State.PAUSED ? "Break · paused" : "Break";
+        };
+    }
+
+    public String sessionLabel(Plan plan) {
+        Block b = shown();
+        if (b == null) {
+            return store.completed() + " of " + plan.placed() + " sessions";
+        }
+        return b.kind() == BlockKind.FOCUS ? "Session " + b.session() + " of " + plan.placed()
+                : "After session " + b.session();
+    }
+
+    public String timeText() {
+        int s = timer.remainingSeconds();
+        return "%02d:%02d".formatted(s / 60, s % 60);
+    }
+
+    /** The line under the time: the session's topic if it has one, else how long the block is. */
+    public String ringSub() {
+        Block b = shown();
+        if (b == null) {
+            return "All blocks complete";
+        }
+        if (b.kind() == BlockKind.FOCUS && !topic(b.session()).isBlank()) {
+            return topic(b.session()).trim();
+        }
+        int minutes = (timer.totalSeconds() + 59) / 60;
+        return minutes + " min " + (b.kind() == BlockKind.FOCUS ? "focus" : "break");
+    }
+
+    public String toggleLabel() {
+        if (timer.isDayOver()) {
+            return "Start over";
+        }
+        return switch (timer.state()) {
+            case RUNNING -> "Pause";
+            case PAUSED -> "Resume";
+            case IDLE, PROMPT -> "Start";
+        };
+    }
+
+    public boolean running() {
+        return timer.state() == State.RUNNING;
+    }
+
+    /** Start, pause, resume or start over, whichever the main button says. */
+    public void toggle() {
+        if (timer.isDayOver()) {
+            timer.startOver();
+            return;
+        }
+        switch (timer.state()) {
+            case RUNNING -> timer.pause();
+            case PAUSED -> timer.resume();
+            case IDLE, PROMPT -> timer.start();
+        }
+    }
+
+    public void reset() {
+        if (timer.isDayOver()) {
+            timer.startOver();
+        } else {
+            timer.reset();
+        }
+    }
+
+    public void skip() {
+        timer.skip();
+    }
+
+    /** The line for the block after the one on show, or null when nothing is left at all. */
+    public String upNext() {
+        List<Block> up = timer.upcoming();
+        boolean showingNext = timer.state() == State.IDLE || timer.state() == State.PROMPT;
+        int index = showingNext ? 1 : 0;
+        if (up.isEmpty()) {
+            return null;
+        }
+        if (index >= up.size()) {
+            return "Last block of the day";
+        }
+        Block n = up.get(index);
+        return "Up next · " + (n.kind() == BlockKind.FOCUS ? "Session " + n.session() : n.duration() + " min break")
+                + " at " + Minutes.format(n.start());
+    }
+
+    /** What the break prompt should say, or null when it should not show. */
+    public Prompt prompt() {
+        if (timer.state() != State.PROMPT) {
+            return null;
+        }
+        Block ended = timer.current();
+        Block next = timer.next();
+        boolean focusEnded = ended.kind() == BlockKind.FOCUS;
+        String extend = focusEnded ? "session" : "break";
+        if (next == null) {
+            return new Prompt(focusEnded ? "Session " + ended.session() + " done" : "Break over",
+                    "That was the last block of the day.", null, extend);
+        }
+        if (next.kind() == BlockKind.FOCUS) {
+            return new Prompt(focusEnded ? "Session " + ended.session() + " done" : "Break over",
+                    "Ready for session " + next.session() + "?", "Start session", extend);
+        }
+        return new Prompt("Break time", "Session " + ended.session() + " is done. A " + next.duration()
+                + " min break is next.", "Start break", extend);
+    }
+
+    // ---- today ----------------------------------------------------------------------------
+
+    public int coreDone() {
+        return store.completedCore();
+    }
+
+    public String ofLabel(Plan plan) {
+        return "of " + plan.coreSessions() + " core sessions";
+    }
+
+    public boolean showStretch(Plan plan) {
+        return plan.stretchSessions() > 0;
+    }
+
+    public String stretchLabel(Plan plan) {
+        return "Stretch: " + store.completedStretch() + " of " + plan.stretchSessions();
+    }
+
+    public boolean goalReached(Plan plan) {
+        return plan.coreSessions() > 0 && coreDone() >= plan.coreSessions();
+    }
+
+    public String focusTimeText() {
+        int minutes = store.focusSeconds() / 60;
+        return (minutes / 60) + " h " + "%02d".formatted(minutes % 60) + " min";
+    }
+
+    public String pipsLabel(Plan plan) {
+        return store.completed() + " of " + plan.placed() + " sessions complete";
+    }
+
+    /** One dot per planned session: done (filled), running (outlined) or still to come. */
+    public List<Pip> pips(Plan plan) {
+        Set<Integer> done = new HashSet<>();
+        for (CompletedSession s : store.sessions()) {
+            done.add(s.session());
+        }
+        Block cur = timer.current();
+        boolean running = (timer.state() == State.RUNNING || timer.state() == State.PAUSED)
+                && cur != null && cur.kind() == BlockKind.FOCUS;
+        List<Pip> pips = new ArrayList<>();
+        for (int i = 1; i <= plan.placed(); i++) {
+            pips.add(new Pip(done.contains(i), running && cur.session() == i, i > plan.coreTarget()));
+        }
+        return pips;
+    }
+}
