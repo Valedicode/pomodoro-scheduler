@@ -180,6 +180,19 @@
 }
 .prompt-title { -fx-font-size: 34px; -fx-font-weight: bold; }
 
+/* the little celebration: a dialogue box like a game's */
+.celebration-scrim { -fx-background-color: rgba(27, 26, 24, 0.40); }
+.dialogue-box {
+    -fx-background-color: -surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -ink;
+    -fx-border-width: 3;
+    -fx-border-radius: 16;
+    -fx-padding: 16 36 16 20;
+}
+.dialogue-text { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.dialogue-more { -fx-font-size: 12px; -fx-text-fill: -ink; -fx-padding: 0 -22 -6 0; }
+
 .mini-time { -fx-font-size: 44px; -fx-font-weight: bold; }
 
 /* drawn in code, coloured here so they follow the theme */

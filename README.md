@@ -16,6 +16,7 @@ The plan is a **frame to lean on, not a minute-exact schedule**: the timer walks
 - **Adjust today**: change the day type, move the start, push the day back, drop stretch sessions, skip a meal, or add one-off events. The rest of the day re-flows.
 - **Edit by hand**: click **Edit** on an upcoming session in the timetable to give it its own length (a shorter one that fits a gap the usual one cannot), or on a one-off event to change its name, start and length, or remove it. The rest of the day re-flows.
 - **A topic per session** ("What will you work on?") shown in the timetable and under the timer.
+- **A little celebration**: when a session is done, Pomo (a small tomato drawn in code) pops up with sparkles and a game-style dialogue box that types out your progress. When the whole day is done it wears a crown and the confetti falls. Click anywhere to close it, or it goes by itself after a few seconds.
 - **Mini timer**: a small always-on-top window with the time, Start/Pause, and the break prompt, so you can work in other apps. Drag its edges or corners to resize it; the time scales with the width.
 - **Dark mode**: follows your system setting at start, and a **Dark** switch in the header changes it for the session.
 - **A chime** when a block ends (switch it off in the header) and **Space** to start and pause.

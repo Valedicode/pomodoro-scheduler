@@ -83,10 +83,58 @@ public final class DayState {
 
     private void watchForBlockEnd() {
         State now = timer.state();
-        if (now == State.PROMPT && lastState != State.PROMPT && sound) {
-            onBlockEnd.run();
+        if (now == State.PROMPT && lastState != State.PROMPT) {
+            if (sound) {
+                onBlockEnd.run();
+            }
+            celebrateIfDue();
         }
         lastState = now;
+    }
+
+    // ---- celebrations ----------------------------------------------------------------------
+
+    public enum CelebrationKind { SESSION, DAY }
+
+    /** What the little celebration says when a session is done, or when the last block of the day is. */
+    public record Celebration(CelebrationKind kind, String title, String detail) {}
+
+    private final Set<Integer> celebrated = new HashSet<>();
+    private boolean dayCelebrated;
+    private java.util.function.Consumer<Celebration> onCelebrate = c -> {};
+
+    /** What to do when a session is completed or the day is done. Each happens once, however often time is added. */
+    public void setOnCelebrate(java.util.function.Consumer<Celebration> action) {
+        onCelebrate = action == null ? c -> {} : action;
+    }
+
+    private void celebrateIfDue() {
+        Block ended = timer.current();
+        if (ended == null) {
+            return;
+        }
+        boolean focus = ended.kind() == BlockKind.FOCUS;
+        boolean newSession = focus && celebrated.add(ended.session());
+        if (timer.next() == null && !dayCelebrated) {
+            dayCelebrated = true;
+            int seconds = store.sessions().stream().mapToInt(pomodoro.session.CompletedSession::focusSeconds).sum();
+            onCelebrate.accept(new Celebration(CelebrationKind.DAY, "What a day!",
+                    "Pomo evolved! " + store.completed() + " sessions and " + (seconds / 3600) + " h "
+                            + "%02d".formatted(seconds / 60 % 60) + " min of focus."));
+        } else if (newSession) {
+            Plan plan = timer.plan();
+            String detail = goalReached(plan)
+                    ? "Daily goal reached! All " + plan.coreSessions() + " core sessions are done."
+                    : "Pomo gained " + ended.duration() + " min of focus! " + store.completedCore() + " of "
+                            + plan.coreSessions() + " core sessions done.";
+            onCelebrate.accept(new Celebration(CelebrationKind.SESSION, "Session " + ended.session() + " complete!",
+                    detail));
+        }
+    }
+
+    private void forgetCelebrations() {
+        celebrated.clear();
+        dayCelebrated = false;
     }
 
     public PomodoroTimer timer() {
@@ -378,6 +426,7 @@ public final class DayState {
     /** Start, pause, resume or start over, whichever the main button says. */
     public void toggle() {
         if (timer.isDayOver()) {
+            forgetCelebrations();
             timer.startOver();
             return;
         }
@@ -390,6 +439,7 @@ public final class DayState {
 
     public void reset() {
         if (timer.isDayOver()) {
+            forgetCelebrations();
             timer.startOver();
         } else {
             timer.reset();

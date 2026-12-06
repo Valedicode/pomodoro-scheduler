@@ -82,6 +82,7 @@ public final class DayView {
     private final TimetableView timetable;
     private final BreakPromptView prompt;
     private final BlockEditorView editor;
+    private final CelebrationView celebration = new CelebrationView();
 
     public DayView(DayState state, Runnable onEditSetup, Runnable onMini) {
         this.state = state;
@@ -124,7 +125,8 @@ public final class DayView {
         page.getStyleClass().add("page");
         page.setPadding(new Insets(0, 0, 24, 0));
 
-        root.getChildren().addAll(page, prompt, editor);
+        root.getChildren().addAll(page, prompt, editor, celebration);
+        state.setOnCelebrate(celebration::play);
         Shortcuts.spaceToggles(root, () -> act(state::toggle));
         root.getStyleClass().add("page");
 
@@ -146,6 +148,8 @@ public final class DayView {
     /** Stops the clock that drives the screen. Call when the screen is replaced. */
     public void dispose() {
         ticker.stop();
+        state.setOnCelebrate(null);
+        celebration.close();
     }
 
     private void act(Runnable action) {
