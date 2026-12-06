@@ -81,6 +81,7 @@ public final class DayView {
 
     private final TimetableView timetable;
     private final BreakPromptView prompt;
+    private final BlockEditorView editor;
 
     public DayView(DayState state, Runnable onEditSetup, Runnable onMini) {
         this.state = state;
@@ -94,6 +95,9 @@ public final class DayView {
                     promptDismissed = true;
                     refresh();
                 });
+
+        this.editor = new BlockEditorView(state, this::act);
+        timetable.onEdit(editor::open);
 
         VBox left = new VBox(20, timerCard(), todayCard(), adjustCard());
         left.setMinWidth(380);
@@ -120,7 +124,7 @@ public final class DayView {
         page.getStyleClass().add("page");
         page.setPadding(new Insets(0, 0, 24, 0));
 
-        root.getChildren().addAll(page, prompt);
+        root.getChildren().addAll(page, prompt, editor);
         Shortcuts.spaceToggles(root, () -> act(state::toggle));
         root.getStyleClass().add("page");
 

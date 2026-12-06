@@ -119,6 +119,53 @@ class DayViewTest {
     }
 
     @Test
+    void aSessionCanBeMadeShorterFromTheTimetable() {
+        int start = day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().start();
+        assertFalse(shown("block-editor"));
+
+        click("edit-focus-" + start);
+        assertTrue(shown("block-editor"));
+        click("edit-quick-35");
+        click("edit-save");
+
+        assertEquals(35, day.sessionLength(2));
+        assertFalse(shown("block-editor"));
+        assertEquals(35, day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().duration());
+
+        click("edit-focus-" + start);                           // and back to the usual length
+        click("edit-usual");
+        click("edit-save");
+        assertEquals(null, day.sessionLength(2));
+    }
+
+    @Test
+    void cancelLeavesTheSessionAlone() {
+        int start = day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().start();
+
+        click("edit-focus-" + start);
+        click("edit-quick-15");
+        click("edit-cancel");
+
+        assertEquals(null, day.sessionLength(2));
+        assertFalse(shown("block-editor"));
+    }
+
+    @Test
+    void anEventCanBeEditedAndRemovedFromTheTimetable() {
+        click("add-event");                                     // 18:00 to 19:00 by default
+        int start = day.adjustments().events().getFirst().start();
+
+        click("edit-event-" + start);
+        Fx.run(() -> ((javafx.scene.control.TextField) node("edit-name")).setText("Dentist"));
+        click("edit-save");
+        assertEquals("Dentist", day.adjustments().events().getFirst().name());
+
+        click("edit-event-" + start);
+        click("edit-remove");
+        assertTrue(day.adjustments().events().isEmpty());
+    }
+
+    @Test
     void theMainButtonStartsAndPauses() {
         assertEquals("Start", Fx.call(() -> ((Button) node("timer-toggle")).getText()));
 

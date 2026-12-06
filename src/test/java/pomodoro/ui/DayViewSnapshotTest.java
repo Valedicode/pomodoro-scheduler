@@ -45,6 +45,12 @@ class DayViewSnapshotTest {
             Theme.attach(scene);
             view.root().applyCss();
             view.root().layout();
+            if (Boolean.getBoolean("ui.snapshot.edit")) {          // the editor card, opened on session 3
+                int start = day.timer().plan().queue().stream().filter(x -> x.session() == 3).findFirst().orElseThrow().start();
+                ((javafx.scene.control.Button) view.root().lookup("#edit-focus-" + start)).fire();
+                view.root().applyCss();
+                view.root().layout();
+            }
             WritableImage image = scene.snapshot(null);
             BufferedImage buffered = new BufferedImage((int) image.getWidth(), (int) image.getHeight(),
                     BufferedImage.TYPE_INT_ARGB);

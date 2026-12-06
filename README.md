@@ -14,6 +14,7 @@ The plan is a **frame to lean on, not a minute-exact schedule**: the timer walks
 - **Skipping** a block does not count it and does not leave a break owed, so the next block starts right now. **Finish early** ends a session you did sooner than planned: it counts and offers the break.
 - **Meals are respected**: a block never starts on top of a meal, the gym or an event. If one is in the way, the prompt says so and Start waits until it is over.
 - **Adjust today**: change the day type, move the start, push the day back, drop stretch sessions, skip a meal, or add one-off events. The rest of the day re-flows.
+- **Edit by hand**: click **Edit** on an upcoming session in the timetable to give it its own length (a shorter one that fits a gap the usual one cannot), or on a one-off event to change its name, start and length, or remove it. The rest of the day re-flows.
 - **A topic per session** ("What will you work on?") shown in the timetable and under the timer.
 - **Mini timer**: a small always-on-top window with the time, Start/Pause, and the break prompt, so you can work in other apps. Drag its edges or corners to resize it; the time scales with the width.
 - **Dark mode**: follows your system setting at start, and a **Dark** switch in the header changes it for the session.

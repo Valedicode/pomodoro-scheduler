@@ -73,7 +73,7 @@ public final class Planner {
         }
         out.addAll(committed);
 
-        Packer packer = new Packer(cfg, core, target, lastSession(committed), shortenedSlots);
+        Packer packer = new Packer(cfg, core, target, lastSession(committed), shortenedSlots, adj.sessionLengths());
         int cursor;
         int streak = 0;
         boolean breakDue = false;
@@ -190,9 +190,12 @@ public final class Planner {
         private final int core;
         private final int target;
         private int shortenedSlots;
+        private final java.util.Map<Integer, Integer> lengths;
         int sessions;
 
-        Packer(DayConfig cfg, int core, int target, int sessions, int shortenedSlots) {
+        Packer(DayConfig cfg, int core, int target, int sessions, int shortenedSlots,
+                java.util.Map<Integer, Integer> lengths) {
+            this.lengths = lengths;
             this.cfg = cfg;
             this.core = core;
             this.target = target;
@@ -235,12 +238,13 @@ public final class Planner {
             if (breakDue && n < target) {
                 cur = addBreak(blocks, cur, to, streak, n, shortBreak);
             }
-            while (n < target && cur + cfg.focus() <= to) {
+            while (n < target && cur + lengthOf(n + 1) <= to) {
                 n++;
                 streak++;
                 full++;
-                blocks.add(session(n, cur, cur + cfg.focus(), false));
-                cur += cfg.focus();
+                int length = lengthOf(n);
+                blocks.add(session(n, cur, cur + length, length < cfg.focus()));
+                cur += length;
                 if (n < target) {
                     cur = addBreak(blocks, cur, to, streak, n, shortBreak);
                 }
@@ -254,6 +258,11 @@ public final class Planner {
                 blocks.add(session(n, cur, to, true));
             }
             return new Layout(blocks, n, full, shortened);
+        }
+
+        /** A session's length: what the user set for it by hand, else the usual focus length. */
+        private int lengthOf(int session) {
+            return lengths.getOrDefault(session, cfg.focus());
         }
 
         private int minShortened() {
