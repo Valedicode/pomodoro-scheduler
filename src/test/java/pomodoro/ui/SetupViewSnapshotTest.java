@@ -34,9 +34,11 @@ class SetupViewSnapshotTest {
         Platform.runLater(() -> {
             try {
                 Fonts.load();
+                Theme.setDark(Boolean.getBoolean("ui.snapshot.dark"));
                 SetupView view = new SetupView(SetupForm.from(DayConfig.defaults()), config -> {});
                 Scene scene = new Scene(view.root(), 1240, 2450);
                 scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
+            Theme.attach(scene);
                 view.root().applyCss();
                 view.root().layout();
                 WritableImage image = scene.snapshot(null);

@@ -171,6 +171,8 @@ class MiniViewTest {
             assertTrue(Fx.call(w.stage::isResizable));
             assertTrue(Fx.call(w.stage::isAlwaysOnTop));
             assertTrue(Fx.call(w.stage::getWidth) < 500);
+            double height = Fx.call(w.stage::getHeight);
+            assertTrue(height > 150 && height < 400, "it opens " + height + " px tall");
             assertEquals(MiniView.MIN_WIDTH, Fx.call(w.stage::getMinWidth));
         } finally {
             w.close();

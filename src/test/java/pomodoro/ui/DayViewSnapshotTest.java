@@ -28,6 +28,7 @@ class DayViewSnapshotTest {
         Fx.start();
         Fx.run(Fonts::load);
         Fx.run(() -> {
+            Theme.setDark(Boolean.getBoolean("ui.snapshot.dark"));
             int[] seconds = {Minutes.parse("08:25") * 60};
             DayState day = new DayState(DayConfig.defaults(), () -> seconds[0], new InMemorySessionStore());
             day.setTopic(1, "Linear algebra");
@@ -41,6 +42,7 @@ class DayViewSnapshotTest {
             Scene scene = mini ? new Scene(shown, Integer.getInteger("ui.snapshot.width", -1), -1)
                     : new Scene(shown, 1280, Integer.getInteger("ui.snapshot.height", 1000));
             scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
+            Theme.attach(scene);
             view.root().applyCss();
             view.root().layout();
             WritableImage image = scene.snapshot(null);

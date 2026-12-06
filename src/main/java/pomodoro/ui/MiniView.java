@@ -5,6 +5,8 @@ import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -27,7 +29,6 @@ final class MiniView {
     static final double MIN_WIDTH = 220;
     private static final Color RED = Color.web("#B93A22");
     private static final Color GREEN = Color.web("#1F7A68");
-    private static final Color INK = Color.web("#1B1A18");
 
     private final DayState state;
     private final VBox root = new VBox(10);
@@ -43,6 +44,7 @@ final class MiniView {
     private final Button skip = new Button();
     private final HBox extend = new HBox(8);
     private boolean promptShown;
+    private final ChangeListener<Boolean> themeListener = (obs, was, now) -> refresh();
     private Runnable onPrompt = () -> {};
     private Runnable onResize = () -> {};
 
@@ -73,7 +75,7 @@ final class MiniView {
         skip.getStyleClass().add("round");
         skip.setId("mini-skip");
         skip.setAccessibleText("Skip this block");
-        skip.setGraphic(Icons.of("skip", INK, 18));
+        skip.setGraphic(Icons.ink("skip", 18));
         skip.setOnAction(e -> act(state::skip));
         HBox controls = new HBox(8, toggle, skip);
         controls.setAlignment(Pos.CENTER);
@@ -99,13 +101,16 @@ final class MiniView {
         root.setPadding(new Insets(16));
         root.setPrefWidth(320);
         root.setMinWidth(200);
-        message.maxWidthProperty().bind(root.widthProperty().subtract(32));
+        // before the first layout the width is 0: fall back to the default width instead of a negative or tiny one
+        message.maxWidthProperty().bind(Bindings.createDoubleBinding(
+                () -> usableWidth() - 32, root.widthProperty()));
         // the time grows and shrinks with the window width; width only, so the height it needs never depends on the height
         time.styleProperty().bind(Bindings.createStringBinding(
-                () -> "-fx-font-size: " + Math.round(Math.max(30, Math.min(110, root.getWidth() / 6.5))) + "px;",
+                () -> "-fx-font-size: " + Math.round(Math.max(30, Math.min(110, usableWidth() / 6.5))) + "px;",
                 root.widthProperty()));
 
         Shortcuts.spaceToggles(root, () -> act(state::toggle));
+        Theme.darkProperty().addListener(new WeakChangeListener<>(themeListener));
         state.timer().addListener(this::refresh);
         ticker = new Timeline(new KeyFrame(Duration.millis(250), e -> {
             state.timer().tick();
@@ -120,6 +125,10 @@ final class MiniView {
         return root;
     }
 
+    private double usableWidth() {
+        return root.getWidth() > 0 ? root.getWidth() : root.getPrefWidth();
+    }
+
     /**
      * Sets a stage up as the mini window: small, always on top, and resizable by its edges and corners.
      * It cannot be made smaller than its content needs, and it grows when the break prompt opens.
@@ -131,6 +140,7 @@ final class MiniView {
         stage.setMinWidth(MIN_WIDTH);
         Scene scene = new Scene(root);
         scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
+        Theme.attach(scene);
         stage.setScene(scene);
         onPrompt(stage::toFront);
         onResize(() -> fitHeight(stage));
@@ -175,7 +185,7 @@ final class MiniView {
         Color color = switch (state.phase()) {
             case FOCUS -> RED;
             case BREAK -> GREEN;
-            case DONE -> INK;
+            case DONE -> Theme.ink();
         };
         dot.setFill(color);
         phase.setText(state.phaseLabel());
@@ -189,7 +199,7 @@ final class MiniView {
         setShown(message, prompting);
         setShown(extend, prompting);
         toggle.setText(prompting && p.startLabel() != null ? p.startLabel() : state.toggleLabel());
-        toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Color.WHITE, 16));
+        toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 16));
         skip.setDisable(state.timer().isDayOver());
         if (prompting != promptShown) {
             promptShown = prompting;

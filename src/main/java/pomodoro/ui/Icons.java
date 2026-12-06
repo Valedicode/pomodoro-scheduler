@@ -42,7 +42,15 @@ final class Icons {
 
     private Icons() {}
 
-    /** An icon of the given size in the given colour. Icons are decoration: they take no mouse input. */
+    /** A line icon in the text colour of the current theme, which the stylesheet decides. */
+    static Node ink(String name, double size) {
+        return of(name, null, size);
+    }
+
+    /**
+     * An icon of the given size in the given colour, or, when {@code color} is null, in the theme's text
+     * colour. Icons are decoration: they take no mouse input.
+     */
     static Node of(String name, Color color, double size) {
         boolean filled = FILLED.containsKey(name);
         List<String> paths = filled ? FILLED.get(name) : STROKED.get(name);
@@ -60,8 +68,12 @@ final class Icons {
             if (filled) {
                 path.setFill(color);
             } else {
-                path.setFill(Color.TRANSPARENT);
-                path.setStroke(color);
+                if (color == null) {
+                    path.getStyleClass().add("icon-ink");
+                } else {
+                    path.setFill(Color.TRANSPARENT);
+                    path.setStroke(color);
+                }
                 path.setStrokeWidth(2);
                 path.setStrokeLineCap(StrokeLineCap.ROUND);
                 path.setStrokeLineJoin(StrokeLineJoin.ROUND);

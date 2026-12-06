@@ -23,9 +23,7 @@ final class TimerRing extends StackPane {
         double radius = size / 2 - STROKE / 2;
 
         Circle track = new Circle(size / 2, size / 2, radius);
-        track.setFill(Color.WHITE);
-        track.setStroke(Color.web("#ECE8E1"));
-        track.setStrokeWidth(STROKE);
+        track.getStyleClass().add("ring-track");
 
         progress = new Arc(size / 2, size / 2, radius, radius, 90, 0);
         progress.setType(ArcType.OPEN);
