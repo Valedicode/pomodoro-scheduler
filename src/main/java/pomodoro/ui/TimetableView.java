@@ -1,0 +1,329 @@
+package pomodoro.ui;
+
+import java.util.List;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import pomodoro.core.Block;
+import pomodoro.core.BlockKind;
+import pomodoro.core.Minutes;
+import pomodoro.core.Plan;
+import pomodoro.timer.PomodoroTimer.Status;
+
+/**
+ * The day as a column of blocks whose height is their length: 2.2 pixels per minute, from the hour the day starts to
+ * 22:00 or further if the day needs it. It redraws only when the plan or a block's status changes.
+ */
+final class TimetableView extends HBox {
+    static final double PX = 2.2;
+
+    private static final Color INK = Color.web("#1B1A18");
+    private static final Color WHITE = Color.WHITE;
+
+    /** @param lightText the block is dark, so its text (and the topic field in it) is light */
+    private record Tone(String background, Color text, String border, boolean lightText) {
+        Tone(String background, Color text, String border) {
+            this(background, text, border, text.equals(Color.WHITE));
+        }
+    }
+
+    private final DayState state;
+    private final Pane labels = new Pane();
+    private final Pane grid = new Pane();
+    private final DoubleProperty progress = new SimpleDoubleProperty();
+    private Object drawn;
+
+    private java.util.function.Consumer<Block> onEdit = b -> {};
+
+    /** Called when the user asks to edit a block (an upcoming session or a one-off event). */
+    void onEdit(java.util.function.Consumer<Block> handler) {
+        onEdit = handler;
+    }
+
+    TimetableView(DayState state) {
+        super(12);
+        this.state = state;
+        labels.setMinWidth(44);
+        labels.setPrefWidth(44);
+        labels.setMaxWidth(44);
+        grid.setMinWidth(0);
+        HBox.setHgrow(grid, Priority.ALWAYS);
+        getChildren().addAll(labels, grid);
+    }
+
+    /** Brings the picture up to date. {@code fraction} is how far the running block has come. */
+    void update(Plan plan, double fraction) {
+        progress.set(fraction);
+        List<Status> statuses = plan.blocks().stream().map(state.timer()::status).toList();
+        Object signature = List.of(plan.blocks(), statuses, Theme.isDark());
+        if (signature.equals(drawn) || typingTopic()) {
+            return;     // nothing changed, or redrawing now would take the cursor away from a topic field
+        }
+        drawn = signature;
+        rebuild(plan, statuses);
+    }
+
+    private boolean typingTopic() {
+        return getScene() != null && getScene().getFocusOwner() instanceof TextField f
+                && f.getStyleClass().contains("topic");
+    }
+
+    private void rebuild(Plan plan, List<Status> statuses) {
+        List<Integer> shown = new java.util.ArrayList<>();
+        for (int i = 0; i < plan.blocks().size(); i++) {
+            if (plan.blocks().get(i).duration() > 0) {
+                shown.add(i);
+            }
+        }
+        int first = shown.stream().mapToInt(i -> plan.blocks().get(i).start()).min().orElse(7 * 60);
+        int last = shown.stream().mapToInt(i -> plan.blocks().get(i).end()).max().orElse(22 * 60);
+        int t0 = first / 60 * 60;
+        int t1 = Math.max(22 * 60, (last + 59) / 60 * 60);
+        double height = (t1 - t0) * PX;
+        for (Pane p : List.of(grid, labels)) {
+            p.setMinHeight(height);
+            p.setPrefHeight(height);
+            p.setMaxHeight(height);
+            p.getChildren().clear();
+        }
+
+        for (int h = t0 / 60; h <= t1 / 60; h++) {
+            double y = (h * 60 - t0) * PX;
+            Region line = new Region();
+            line.getStyleClass().add("hour-line");
+            line.setLayoutY(y);
+            line.setPrefHeight(1);
+            line.prefWidthProperty().bind(grid.widthProperty());
+            grid.getChildren().add(line);
+
+            Label label = new Label("%02d:00".formatted(h));
+            label.getStyleClass().add("hour-label");
+            label.setPrefWidth(44);
+            label.setAlignment(Pos.CENTER_RIGHT);
+            label.setLayoutY(y - 9);
+            labels.getChildren().add(label);
+        }
+
+        List<Node> onTop = new java.util.ArrayList<>();
+        for (int i : shown) {
+            Block b = plan.blocks().get(i);
+            Node node = blockNode(b, statuses.get(i), t0);
+            grid.getChildren().add(node);
+            if (b.kind() == BlockKind.EVENT || statuses.get(i) == Status.ACTIVE) {
+                onTop.add(node);
+            }
+        }
+        onTop.forEach(Node::toFront);
+    }
+
+    // ---- one block -----------------------------------------------------------------------
+
+    private Node blockNode(Block b, Status status, int t0) {
+        Tone tone = tone(b, status, Theme.isDark());
+        boolean tall = b.duration() >= 30;
+        double radius = tall ? 12 : 8;
+        double height = b.duration() * PX - 2;
+
+        StackPane box = new StackPane();
+        box.setLayoutY((b.start() - t0) * PX + 1);
+        box.setMinHeight(height);
+        box.setPrefHeight(height);
+        box.setMaxHeight(height);
+        box.prefWidthProperty().bind(grid.widthProperty());
+        box.setStyle("-fx-background-color: " + tone.background + "; -fx-background-radius: " + radius + ";"
+                + (tone.border.isEmpty() ? "" : " -fx-border-radius: " + radius + "; " + tone.border));
+        box.setAccessibleText(b.title() + ", " + Minutes.format(b.start()) + " to " + Minutes.format(b.end())
+                + (status == Status.TODO ? "" : ", " + status.name().toLowerCase()));
+
+        if (status == Status.ACTIVE) {
+            Region fill = new Region();
+            fill.setStyle("-fx-background-color: rgba(0,0,0,0.2); -fx-background-radius: " + radius + ";");
+            fill.maxWidthProperty().bind(box.widthProperty().multiply(progress));
+            fill.setMouseTransparent(true);
+            StackPane.setAlignment(fill, Pos.CENTER_LEFT);
+            box.getChildren().add(fill);
+        }
+
+        Label title = new Label(b.title());
+        title.setStyle("-fx-font-weight: bold; -fx-font-size: " + (tall ? 16 : 13) + "px; " + fill(tone.text));
+
+        Node text;
+        if (b.kind() == BlockKind.FOCUS) {
+            TextField topic = topicField(b, tone.lightText);
+            if (b.duration() * PX >= 96) {
+                VBox column = new VBox(2, title, sub(b, tone.text));
+                VBox.setMargin(topic, new Insets(8, 0, 0, 0));
+                column.getChildren().add(topic);
+                text = column;
+            } else {
+                HBox.setHgrow(topic, Priority.ALWAYS);
+                HBox row = new HBox(12, title, topic);
+                row.setAlignment(Pos.CENTER_LEFT);
+                text = row;
+            }
+        } else if (tall) {
+            text = new VBox(2, title, sub(b, tone.text));
+        } else {
+            text = title;
+        }
+
+        Pos align = tall ? Pos.TOP_LEFT : Pos.CENTER_LEFT;
+        HBox left = new HBox(10, Icons.of(icon(b.kind()), tone.text, 16), text);
+        left.setAlignment(align);
+        HBox.setHgrow(left, Priority.ALWAYS);
+
+        HBox right = new HBox(8);
+        right.setAlignment(align);
+        if (status == Status.ACTIVE) {
+            Label now = new Label("NOW");
+            now.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-padding: 3 9 3 9;"
+                    + " -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1B1A18;");
+            right.getChildren().add(now);
+        }
+        if (status == Status.DONE) {
+            right.getChildren().add(Icons.of("check", tone.text, 18));
+        }
+        boolean editable = b.kind() == BlockKind.EVENT || (b.kind() == BlockKind.FOCUS && status == Status.TODO);
+        if (editable) {
+            Button edit = new Button("Edit");
+            edit.setId("edit-" + b.kind().name().toLowerCase() + "-" + b.start());
+            edit.setAccessibleText("Edit " + b.title());
+            edit.setStyle("-fx-background-color: transparent; -fx-padding: 0 2 0 2; -fx-underline: true;"
+                    + " -fx-cursor: hand; -fx-font-size: 12.5px; " + fill(tone.text));
+            edit.setOnAction(e -> onEdit.accept(b));
+            right.getChildren().add(edit);
+        }
+        Label range = new Label(Minutes.format(b.start()) + "–" + Minutes.format(b.end()));
+        range.setStyle("-fx-font-size: 12.5px; " + fill(tone.text));
+        right.getChildren().add(range);
+
+        HBox content = new HBox(12, left, right);
+        content.setAlignment(align);
+        content.setPadding(tall ? new Insets(12, 14, 12, 14) : new Insets(0, 12, 0, 12));
+        box.getChildren().add(content);
+        StackPane.setAlignment(content, align);
+        return box;
+    }
+
+    private Label sub(Block b, Color color) {
+        StringBuilder s = new StringBuilder(b.duration() + " min");
+        if (b.kind() == BlockKind.FOCUS && b.peak()) {
+            s.append(" · peak hours");
+        }
+        if (b.stretch()) {
+            s.append(" · stretch");
+        }
+        if (b.shortened()) {
+            s.append(" · short");
+        }
+        if (b.kind() == BlockKind.LEISURE) {
+            s.append(" · flexible");
+        }
+        Label l = new Label(s.toString());
+        l.setStyle("-fx-font-size: 13px; " + fill(color));
+        return l;
+    }
+
+    private TextField topicField(Block b, boolean lightText) {
+        TextField topic = new TextField(state.topic(b.session()));
+        topic.getStyleClass().add("topic");
+        topic.setPromptText("What will you work on?");
+        topic.setAccessibleText("Topic for session " + b.session());
+        topic.setStyle(lightText
+                ? "-fx-background-color: rgba(255,255,255,0.14); -fx-border-color: rgba(255,255,255,0.6);"
+                        + " -fx-text-fill: white; -fx-prompt-text-fill: rgba(255,255,255,0.85);"
+                : "-fx-background-color: rgba(255,255,255,0.7); -fx-border-color: rgba(0,0,0,0.32);"
+                        + " -fx-text-fill: #1B1A18; -fx-prompt-text-fill: rgba(27,26,24,0.7);");
+        topic.textProperty().addListener((obs, was, now) -> state.setTopic(b.session(), now));
+        return topic;
+    }
+
+    /** Text colour as inline style: a stylesheet rule would win over {@code setTextFill}. */
+    private static String fill(Color c) {
+        return "-fx-text-fill: " + String.format("#%02X%02X%02X",
+                Math.round(c.getRed() * 255), Math.round(c.getGreen() * 255), Math.round(c.getBlue() * 255)) + ";";
+    }
+
+    private static String icon(BlockKind kind) {
+        return switch (kind) {
+            case FOCUS -> "focus";
+            case BREAK, LONG_BREAK -> "break";
+            case MEAL -> "meal";
+            case GYM -> "gym";
+            case WAKE -> "wake";
+            case LEISURE -> "leisure";
+            case EVENT -> "event";
+        };
+    }
+
+    private static Tone tone(Block b, Status status, boolean dark) {
+        if (dark) {
+            return darkTone(b, status);
+        }
+        String line = "-fx-border-style: segments(6, 4); -fx-border-width: ";
+        return switch (b.kind()) {
+            case FOCUS -> switch (status) {
+                case ACTIVE -> new Tone("#8E2A15", WHITE, "");
+                case DONE -> new Tone("#F4DCD5", Color.web("#7A2312"), "");
+                case SKIPPED -> new Tone("#F1EEEA", Color.web("#6B655E"), "");
+                case TODO -> b.stretch()
+                        ? new Tone("white", Color.web("#8E2A15"), "-fx-border-color: #B93A22; " + line + "2;")
+                        : new Tone("#B93A22", WHITE, "");
+            };
+            case BREAK, LONG_BREAK -> switch (status) {
+                case ACTIVE -> new Tone("#1F7A68", WHITE, "");
+                case DONE -> new Tone("#EEF4F2", Color.web("#4A6B63"), "");
+                case SKIPPED -> new Tone("#F1EEEA", Color.web("#6B655E"), "");
+                case TODO -> new Tone("#DCEBE6", Color.web("#17493E"), "");
+            };
+            case MEAL -> new Tone("#F5E4B8", Color.web("#5A400D"), "");
+            case GYM -> new Tone("#24406E", WHITE, "");
+            case WAKE -> new Tone("transparent", Color.web("#5F5B55"), "-fx-border-color: #BDB7AC; " + line + "1;");
+            case EVENT -> new Tone("white", INK, "-fx-border-color: #1B1A18; -fx-border-width: 2;");
+            case LEISURE -> new Tone(
+                    "linear-gradient(from 0px 0px to 14px 14px, repeat, #E4D9F2 0%, #E4D9F2 50%, #F7F3FB 50%, #F7F3FB 100%)",
+                    Color.web("#3F2467"), "-fx-border-color: #9C84C4; " + line + "1;");
+        };
+    }
+
+    /** The same blocks on a dark page: deep tints instead of pale ones, light text everywhere. */
+    private static Tone darkTone(Block b, Status status) {
+        String line = "-fx-border-style: segments(6, 4); -fx-border-width: ";
+        Color light = Color.web("#F2EEE8");
+        return switch (b.kind()) {
+            case FOCUS -> switch (status) {
+                case ACTIVE -> new Tone("#8E2A15", WHITE, "", true);
+                case DONE -> new Tone("#3A2420", Color.web("#F0B8A8"), "", true);
+                case SKIPPED -> new Tone("#262421", Color.web("#8F8981"), "", true);
+                case TODO -> b.stretch()
+                        ? new Tone("#211F1C", Color.web("#FF9D84"), "-fx-border-color: #D4533A; " + line + "2;", true)
+                        : new Tone("#B93A22", WHITE, "", true);
+            };
+            case BREAK, LONG_BREAK -> switch (status) {
+                case ACTIVE -> new Tone("#1F7A68", WHITE, "", true);
+                case DONE -> new Tone("#1B2A27", Color.web("#86AFA5"), "", true);
+                case SKIPPED -> new Tone("#262421", Color.web("#8F8981"), "", true);
+                case TODO -> new Tone("#1E3A33", Color.web("#BDE5D9"), "", true);
+            };
+            case MEAL -> new Tone("#4A3B1C", Color.web("#F3DFA8"), "", true);
+            case GYM -> new Tone("#24406E", WHITE, "", true);
+            case WAKE -> new Tone("transparent", Color.web("#A9A39A"), "-fx-border-color: #5A554D; " + line + "1;", true);
+            case EVENT -> new Tone("#211F1C", light, "-fx-border-color: #F2EEE8; -fx-border-width: 2;", true);
+            case LEISURE -> new Tone(
+                    "linear-gradient(from 0px 0px to 14px 14px, repeat, #3A2E52 0%, #3A2E52 50%, #2B2240 50%, #2B2240 100%)",
+                    Color.web("#E0D2F7"), "-fx-border-color: #7B63A6; " + line + "1;", true);
+        };
+    }
+}
