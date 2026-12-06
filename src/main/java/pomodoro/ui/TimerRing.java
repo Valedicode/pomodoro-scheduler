@@ -39,6 +39,7 @@ final class TimerRing extends StackPane {
         time.getStyleClass().add("ring-time");
         time.setAccessibleText("Time left");
         sub.getStyleClass().add("ring-sub");
+        sub.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         VBox text = new VBox(6, time, sub);
         text.setAlignment(Pos.CENTER);
         text.setMaxWidth(size - 64);

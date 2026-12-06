@@ -51,9 +51,11 @@ public final class DayState {
     private boolean sound = true;
     private Runnable onBlockEnd = () -> {};
     private State lastState;
+    private final TimeSource clock;
 
     public DayState(DayConfig config, TimeSource time, SessionStore store) {
         this.config = config;
+        this.clock = time;
         this.store = store;
         this.adjustments = DayAdjustments.startingAt(config, time.secondOfDay() / 60);
         this.timer = new PomodoroTimer(config, adjustments, time, store);
@@ -284,8 +286,21 @@ public final class DayState {
         return "%02d:%02d".formatted(s / 60, s % 60);
     }
 
-    /** The line under the time: the session's topic if it has one, else how long the block is. */
+    /** "until 09:15" while the block runs, the clock time it ends at; null otherwise (paused, idle, prompt). */
+    public String untilText() {
+        if (timer.state() != State.RUNNING) {
+            return null;
+        }
+        return "until " + Minutes.format((clock.secondOfDay() + timer.remainingSeconds() + 59) / 60);
+    }
+
+    /** The line under the time: the topic or the block's length, and while it runs, when it ends. */
     public String ringSub() {
+        String until = untilText();
+        return until == null ? ringLabel() : ringLabel() + "\n" + until;
+    }
+
+    private String ringLabel() {
         Block b = shown();
         if (b == null) {
             return "All blocks complete";

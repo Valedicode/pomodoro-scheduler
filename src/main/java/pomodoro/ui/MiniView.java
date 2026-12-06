@@ -61,6 +61,7 @@ final class MiniView {
         time.getStyleClass().add("mini-time");
         time.setAccessibleText("Time left");
         sub.getStyleClass().add("muted");
+        sub.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
         message.getStyleClass().add("row-label");
         message.setWrapText(true);
         message.setMinHeight(Region.USE_PREF_SIZE);
