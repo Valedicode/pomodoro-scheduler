@@ -96,7 +96,7 @@ public final class Planner {
         for (Anchor a : anchors) {
             int limit = Math.min(a.start(), cfg.finishBy());
             if (limit > cursor) {
-                out.addAll(packer.pack(cursor, limit, streak, breakDue));
+                out.addAll(packer.pack(cursor, limit, streak, breakDue, a.start() < cfg.finishBy()));
                 breakDue = false;
             }
             int free = a.end() + a.buffer();
@@ -106,7 +106,7 @@ public final class Planner {
                 breakDue = false;
             }
         }
-        out.addAll(packer.pack(cursor, cfg.finishBy(), streak, breakDue));
+        out.addAll(packer.pack(cursor, cfg.finishBy(), streak, breakDue, false));
 
         out.sort(Comparator.comparingInt(Block::start));
         return new Plan(out, packer.sessions, core);
@@ -190,6 +190,7 @@ public final class Planner {
         private final int core;
         private final int target;
         private int shortenedSlots;
+        private boolean beforeFixed;   // the gap being filled ends at a meal, the gym, an event or leisure
         private final java.util.Map<Integer, Integer> lengths;
         int sessions;
 
@@ -207,7 +208,8 @@ public final class Planner {
          * Fills [from, to) and returns the blocks. {@code streak} is how many sessions came in a row
          * just before; {@code breakDue} means the session before {@code from} still needs its break.
          */
-        List<Block> pack(int from, int to, int streak, boolean breakDue) {
+        List<Block> pack(int from, int to, int streak, boolean breakDue, boolean beforeFixed) {
+            this.beforeFixed = beforeFixed;
             Layout best = layout(from, to, streak, breakDue, cfg.shortBreak());
 
             int tightest = Math.min(cfg.shortBreak(), Math.max(MIN_SHRUNK_BREAK, cfg.shortBreak() / 2));
@@ -248,6 +250,12 @@ public final class Planner {
                 if (n < target) {
                     cur = addBreak(blocks, cur, to, streak, n, shortBreak);
                 }
+            }
+
+            // a break right before a fixed block is redundant: that block is the rest, so the time is given back
+            if (beforeFixed && !blocks.isEmpty()
+                    && (blocks.getLast().kind() == BlockKind.BREAK || blocks.getLast().kind() == BlockKind.LONG_BREAK)) {
+                cur = blocks.removeLast().start();
             }
 
             int shortened = 0;
