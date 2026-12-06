@@ -68,14 +68,7 @@ public final class App extends Application {
     private void showMini() {
         miniView = new MiniView(day, this::showFull);
         miniStage = new Stage(StageStyle.UTILITY);
-        miniStage.setTitle("pomo/day");
-        miniStage.setAlwaysOnTop(true);
-        miniStage.setResizable(false);
-        Scene miniScene = new Scene(miniView.root());
-        miniScene.getStylesheets().add(App.class.getResource(STYLESHEET).toExternalForm());
-        miniStage.setScene(miniScene);
-        miniView.onPrompt(miniStage::toFront);
-        miniView.onResize(() -> javafx.application.Platform.runLater(miniStage::sizeToScene));
+        miniView.configure(miniStage);
         miniStage.setOnHidden(e -> showFull());
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         miniStage.setX(screen.getMaxX() - 320 - 24);

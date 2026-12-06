@@ -108,4 +108,109 @@ class MiniViewTest {
 
         assertEquals(1, expanded.get());
     }
+
+    // ---- the window itself ------------------------------------------------------------------
+
+    /** A second mini view in a real window: the one from open() already sits in a scene of its own. */
+    private static final class Window {
+        final int[] seconds = {Minutes.parse("08:25") * 60};
+        final DayState day = new DayState(DayConfig.defaults(), () -> seconds[0], new InMemorySessionStore());
+        final MiniView view;
+        final javafx.stage.Stage stage;
+
+        Window() {
+            view = Fx.call(() -> new MiniView(day, () -> {}));
+            stage = Fx.call(() -> {
+                javafx.stage.Stage s = new javafx.stage.Stage(javafx.stage.StageStyle.UTILITY);
+                view.configure(s);
+                s.show();
+                return s;
+            });
+            settle();
+        }
+
+        /** Lets the queued size adjustments run. */
+        void settle() {
+            Fx.run(() -> {});
+            Fx.run(() -> {});
+        }
+
+        int timeFontSize() {
+            String style = Fx.call(() -> view.root().lookup(".mini-time").getStyle());
+            String digits = style.chars().filter(Character::isDigit)
+                    .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+            return Integer.parseInt(digits);
+        }
+
+        /** Resizing a native window is asynchronous: waits up to two seconds for the time to reach a size. */
+        int timeFontSizeOnceIt(java.util.function.IntPredicate reached) {
+            int size = timeFontSize();
+            for (int i = 0; i < 40 && !reached.test(size); i++) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                size = timeFontSize();
+            }
+            return size;
+        }
+
+        void close() {
+            Fx.run(() -> {
+                view.dispose();
+                stage.hide();
+            });
+        }
+    }
+
+    @Test
+    void theWindowIsSmallOnTopAndCanBeResized() {
+        Window w = new Window();
+        try {
+            assertTrue(Fx.call(w.stage::isResizable));
+            assertTrue(Fx.call(w.stage::isAlwaysOnTop));
+            assertTrue(Fx.call(w.stage::getWidth) < 500);
+            assertEquals(MiniView.MIN_WIDTH, Fx.call(w.stage::getMinWidth));
+        } finally {
+            w.close();
+        }
+    }
+
+    @Test
+    void theTimeGrowsAndShrinksWithTheWindow() {
+        Window w = new Window();
+        try {
+            int normal = w.timeFontSize();
+
+            Fx.run(() -> w.stage.setWidth(640));
+            int wide = w.timeFontSizeOnceIt(size -> size > normal + 20);
+            assertTrue(wide > normal + 20, "wide " + wide + " vs normal " + normal);
+
+            Fx.run(() -> w.stage.setWidth(MiniView.MIN_WIDTH));
+            int narrow = w.timeFontSizeOnceIt(size -> size < normal);
+            assertTrue(narrow < normal, "narrow " + narrow + " vs normal " + normal);
+            assertTrue(narrow >= 30);
+        } finally {
+            w.close();
+        }
+    }
+
+    @Test
+    void theWindowGrowsWhenThePromptOpensSoNothingIsCutOff() {
+        Window w = new Window();
+        try {
+            double before = Fx.call(w.stage::getHeight);
+            Fx.run(() -> w.day.timer().start());
+            w.seconds[0] += w.day.timer().remainingSeconds();
+            Fx.run(() -> w.day.timer().tick());                  // the session runs out: the prompt opens
+            w.settle();
+
+            double after = Fx.call(w.stage::getHeight);
+            assertTrue(after > before, "height " + before + " -> " + after);
+            assertTrue(after >= Fx.call(w.stage::getMinHeight));
+        } finally {
+            w.close();
+        }
+    }
 }

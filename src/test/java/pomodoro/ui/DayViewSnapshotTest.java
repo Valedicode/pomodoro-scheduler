@@ -38,7 +38,7 @@ class DayViewSnapshotTest {
             MiniView miniView = mini ? new MiniView(day, () -> {}) : null;
             DayView view = new DayView(day, () -> {}, () -> {});
             javafx.scene.layout.Region shown = mini ? miniView.root() : view.root();
-            Scene scene = mini ? new Scene(shown)
+            Scene scene = mini ? new Scene(shown, Integer.getInteger("ui.snapshot.width", -1), -1)
                     : new Scene(shown, 1280, Integer.getInteger("ui.snapshot.height", 1000));
             scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
             view.root().applyCss();
