@@ -50,4 +50,4 @@ Every planner change is covered by tests, including the example day from the spe
 Weekly goals, long-term history and saving between runs.
 
 ## Credits
-Uses the [Inter](https://rsms.me/inter/) font under the SIL Open Font License (see `src/main/resources/pomodoro/ui/fonts/Inter-LICENSE.txt`).
+Uses the [Inter](https://rsms.me/inter/) and [Space Grotesk](https://github.com/floriankarsten/space-grotesk) fonts under the SIL Open Font License (see `Inter-LICENSE.txt` and `SpaceGrotesk-LICENSE.txt` in `src/main/resources/pomodoro/ui/fonts/`).
