@@ -1,0 +1,23 @@
+/* Dark mode: added on top of app.css while the dark switch is on. Only the tokens change. */
+.root {
+    -ink: #F2EEE8;
+    -muted: #A9A39A;
+    -line: #34312C;
+    -edge: #4D4943;
+    -field: #1C1B19;
+    -page: #161513;
+    -warn: #FF9D84;
+    -surface: #211F1C;
+    -on-ink: #161513;
+    -ring-track: #34312C;
+    -tint: #4A2820;
+    -badge-bg: #1D3A33;
+    -badge-text: #BDE5D9;
+    -scrim: rgba(0, 0, 0, 0.65);
+
+    /* modena derives scroll bars, menus and other default controls from the base colour */
+    -fx-base: #211F1C;
+    -fx-background: #161513;
+    -fx-control-inner-background: #1C1B19;
+    -fx-text-background-color: #F2EEE8;
+}

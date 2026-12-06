@@ -70,7 +70,8 @@ public final class SetupView {
         brand.getStyleClass().add("brand");
         Label step = new Label("Step 1 of 2 · Setup");
         step.getStyleClass().add("muted");
-        HBox header = new HBox(10, logo(), brand, spacer(), step);
+        HBox header = new HBox(10, logo(), brand, spacer(), step, Theme.switchControl());
+        header.setSpacing(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(24, 0, 0, 0));
         return header;
@@ -133,7 +134,7 @@ public final class SetupView {
                     centered(skip));
         }
         return card("Meals", grid, note("Tick Skip for a meal you usually miss. On the day you can also skip one, "
-                + "or it is skipped for you when you wake up after it."));
+                + "and a meal that is already over when you start is left out for you."));
     }
 
     private Node gymCard() {
@@ -351,11 +352,13 @@ public final class SetupView {
     }
 
     private static Node logo() {
-        Circle track = new Circle(14, 14, 14, Color.web("#E3DED6"));
+        Circle track = new Circle(14, 14, 14);
+        track.getStyleClass().add("logo-track");
         Arc arc = new Arc(14, 14, 14, 14, 90, -250);
         arc.setType(ArcType.ROUND);
         arc.setFill(Color.web("#B93A22"));
-        Circle hole = new Circle(14, 14, 7, Color.web("#F6F5F2"));
+        Circle hole = new Circle(14, 14, 7);
+        hole.getStyleClass().add("logo-hole");
         Pane logo = new Pane(track, arc, hole);
         logo.setMinSize(28, 28);
         logo.setPrefSize(28, 28);

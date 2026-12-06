@@ -31,12 +31,14 @@ public final class App extends Application {
     public void start(Stage stage) {
         this.stage = stage;
         Fonts.load();
+        Theme.useSystemScheme();
         // fit the screen: a fixed 1280 x 900 window pushes its title bar and close button off smaller or scaled displays
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         double width = Math.min(1280, screen.getWidth() * 0.9);
         double height = Math.min(900, screen.getHeight() * 0.85);
         scene = new Scene(new Region(), width, height);
         scene.getStylesheets().add(App.class.getResource(STYLESHEET).toExternalForm());
+        Theme.attach(scene);
         showSetup();
         stage.setTitle("pomo/day");
         stage.setMinWidth(Math.min(980, width));

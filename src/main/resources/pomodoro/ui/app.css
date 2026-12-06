@@ -7,6 +7,13 @@
     -field: #FBFAF8;
     -page: #F6F5F2;
     -warn: #8E2A15;
+    -surface: white;
+    -on-ink: white;
+    -ring-track: #ECE8E1;
+    -tint: #F4DCD5;
+    -badge-bg: #DCEBE6;
+    -badge-text: #17493E;
+    -scrim: rgba(27, 26, 24, 0.55);
 
     -fx-font-family: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
     -fx-font-size: 15px;
@@ -35,7 +42,7 @@
 
 /* cards */
 .card {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-radius: 20;
     -fx-border-color: -line;
     -fx-border-radius: 20;
@@ -53,13 +60,14 @@
     -fx-padding: 0 14 0 14;
     -fx-font-size: 16px;
     -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -muted;
 }
 .field:focused { -fx-border-color: -ink; -fx-border-width: 2; }
 .minutes-field { -fx-padding: 0 44 0 14; }
 
 /* chips: one of several, exactly one on */
 .chip {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-insets: 0;
     -fx-background-radius: 22;
     -fx-border-color: -edge;
@@ -69,12 +77,12 @@
     -fx-text-fill: -ink;
     -fx-cursor: hand;
 }
-.chip:selected { -fx-background-color: -ink; -fx-border-color: -ink; -fx-text-fill: white; }
+.chip:selected { -fx-background-color: -ink; -fx-border-color: -ink; -fx-text-fill: -on-ink; }
 .chip:focused { -fx-border-color: -ink; -fx-border-width: 2; }
 
 /* stepper */
 .round {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-insets: 0;
     -fx-background-radius: 22;
     -fx-border-color: -edge;
@@ -94,7 +102,7 @@
 /* check boxes */
 .check-box { -fx-font-weight: bold; -fx-text-fill: -ink; }
 .check-box > .box {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-insets: 0;
     -fx-background-radius: 6;
     -fx-border-color: -edge;
@@ -103,7 +111,7 @@
     -fx-padding: 5;
 }
 .check-box:selected > .box { -fx-background-color: -ink; -fx-border-color: -ink; }
-.check-box:selected > .box > .mark { -fx-background-color: white; }
+.check-box:selected > .box > .mark { -fx-background-color: -surface; }
 .check-box:focused > .box { -fx-border-color: -ink; -fx-border-width: 2; }
 
 /* the main action */
@@ -116,7 +124,7 @@
     -fx-padding: 0 32 0 32;
     -fx-font-size: 17px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: -on-ink;
     -fx-cursor: hand;
 }
 .primary:focused { -fx-border-color: -ink; -fx-border-width: 3; -fx-border-insets: -4; }
@@ -124,7 +132,7 @@
 
 /* secondary buttons */
 .outline, .outline-on {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-insets: 0;
     -fx-background-radius: 22;
     -fx-border-color: -edge;
@@ -135,7 +143,7 @@
     -fx-font-weight: bold;
     -fx-cursor: hand;
 }
-.outline-on { -fx-background-color: #F4DCD5; -fx-border-color: #B93A22; -fx-text-fill: -warn; }
+.outline-on { -fx-background-color: -tint; -fx-border-color: #B93A22; -fx-text-fill: -warn; }
 .outline:focused, .outline-on:focused { -fx-border-color: -ink; -fx-border-width: 2; }
 .outline:disabled, .outline-on:disabled { -fx-opacity: 0.5; }
 .link { -fx-background-color: transparent; -fx-text-fill: -muted; -fx-underline: true; -fx-cursor: hand; }
@@ -144,9 +152,9 @@
 /* day screen */
 .big-number { -fx-font-size: 48px; -fx-font-weight: bold; }
 .badge {
-    -fx-background-color: #DCEBE6;
+    -fx-background-color: -badge-bg;
     -fx-background-radius: 14;
-    -fx-text-fill: #17493E;
+    -fx-text-fill: -badge-text;
     -fx-font-weight: bold;
     -fx-padding: 4 12 4 12;
 }
@@ -163,9 +171,9 @@
 }
 
 /* the break prompt: a veil over the whole day with a card in the middle */
-.scrim { -fx-background-color: rgba(27, 26, 24, 0.55); }
+.scrim { -fx-background-color: -scrim; }
 .prompt-card {
-    -fx-background-color: white;
+    -fx-background-color: -surface;
     -fx-background-radius: 24;
     -fx-border-color: -line;
     -fx-border-radius: 24;
@@ -173,3 +181,15 @@
 .prompt-title { -fx-font-size: 34px; -fx-font-weight: bold; }
 
 .mini-time { -fx-font-size: 44px; -fx-font-weight: bold; }
+
+/* drawn in code, coloured here so they follow the theme */
+.ring-track { -fx-fill: -surface; -fx-stroke: -ring-track; -fx-stroke-width: 14; }
+.hour-line { -fx-background-color: -ring-track; }
+.icon-ink { -fx-fill: transparent; -fx-stroke: -ink; }
+.pip { -fx-fill: transparent; -fx-stroke: #B93A22; -fx-stroke-width: 2; }
+.pip-done { -fx-fill: #B93A22; }
+.pip-stretch { -fx-stroke-dash-array: 3 3; }
+.pip-done.pip-stretch { -fx-stroke-dash-array: none; }
+.pip-current { -fx-stroke: -warn; -fx-stroke-width: 3.5; }
+.logo-track { -fx-fill: -ring-track; }
+.logo-hole { -fx-fill: -page; }

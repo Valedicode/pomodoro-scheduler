@@ -14,7 +14,8 @@ The plan is a **frame to lean on, not a minute-exact schedule**: the timer walks
 - **Skipping** a block does not count it and does not leave a break owed, so the next block starts right now.
 - **Adjust today**: change the day type, move the start, push the day back, drop stretch sessions, skip a meal, or add one-off events. The rest of the day re-flows.
 - **A topic per session** ("What will you work on?") shown in the timetable and under the timer.
-- **Mini timer**: a small always-on-top window with the time, Start/Pause, and the break prompt, so you can work in other apps.
+- **Mini timer**: a small always-on-top window with the time, Start/Pause, and the break prompt, so you can work in other apps. Drag its edges or corners to resize it; the time scales with the width.
+- **Dark mode**: follows your system setting at start, and a **Dark** switch in the header changes it for the session.
 - **A chime** when a block ends (switch it off in the header) and **Space** to start and pause.
 - Progress lives **in memory only** for now and is lost when you close the app.
 

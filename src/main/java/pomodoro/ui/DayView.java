@@ -4,6 +4,8 @@ import java.util.List;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -35,7 +37,6 @@ import pomodoro.timer.PomodoroTimer.State;
 public final class DayView {
     private static final Color RED = Color.web("#B93A22");
     private static final Color GREEN = Color.web("#1F7A68");
-    private static final Color INK = Color.web("#1B1A18");
 
     private final DayState state;
     private final Runnable onEditSetup;
@@ -43,6 +44,8 @@ public final class DayView {
     private final StackPane root = new StackPane();
     private final Timeline ticker;
     private boolean promptDismissed;
+    /** Redraws at once when the theme flips; held here, because the switch only holds it weakly. */
+    private final ChangeListener<Boolean> themeListener = (obs, was, now) -> refresh();
 
     // timer card
     private final Circle dot = new Circle(5);
@@ -121,6 +124,7 @@ public final class DayView {
         root.getStyleClass().add("page");
 
         state.timer().addListener(this::refresh);
+        Theme.darkProperty().addListener(new WeakChangeListener<>(themeListener));
         ticker = new Timeline(new KeyFrame(Duration.millis(250), e -> {
             state.timer().tick();
             refresh();
@@ -173,7 +177,7 @@ public final class DayView {
 
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox bar = new HBox(12, left, gap, step, sound, mini, edit);
+        HBox bar = new HBox(12, left, gap, step, Theme.switchControl(), sound, mini, edit);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(24, 32, 0, 32));
         return bar;
@@ -201,12 +205,12 @@ public final class DayView {
         reset.getStyleClass().add("round");
         reset.setId("timer-reset");
         reset.setAccessibleText("Reset this block");
-        reset.setGraphic(Icons.of("reset", INK, 18));
+        reset.setGraphic(Icons.ink("reset", 18));
         reset.setOnAction(e -> act(state::reset));
         skip.getStyleClass().add("round");
         skip.setId("timer-skip");
         skip.setAccessibleText("Skip this block");
-        skip.setGraphic(Icons.of("skip", INK, 18));
+        skip.setGraphic(Icons.ink("skip", 18));
         skip.setOnAction(e -> act(state::skip));
         HBox controls = new HBox(10, reset, toggle, skip);
         controls.setAlignment(Pos.CENTER);
@@ -294,6 +298,7 @@ public final class DayView {
         MinutesField len = new MinutesField(length[0], 15, "Event length in minutes", m -> length[0] = m);
         len.setPrefWidth(130);
         Button add = new Button("Add event");
+        add.setMinWidth(Region.USE_PREF_SIZE);          // never cut the label: the fields give way instead
         add.getStyleClass().add("outline");
         add.setId("add-event");
         add.setOnAction(e -> {
@@ -345,14 +350,14 @@ public final class DayView {
         Color color = switch (state.phase()) {
             case FOCUS -> RED;
             case BREAK -> GREEN;
-            case DONE -> INK;
+            case DONE -> Theme.ink();
         };
         dot.setFill(color);
         phase.setText(state.phaseLabel());
         session.setText(state.sessionLabel(plan));
         ring.update(timer.progress(), color, state.timeText(), state.ringSub());
         toggle.setText(state.toggleLabel());
-        toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Color.WHITE, 18));
+        toggle.setGraphic(Icons.of(state.running() ? "pause" : "play", Theme.onInk(), 18));
         reset.setDisable(timer.current() == null || timer.state() == State.PROMPT);
         skip.setDisable(timer.isDayOver());
         String next = state.upNext();
@@ -404,15 +409,15 @@ public final class DayView {
         pips.getChildren().clear();
         for (DayState.Pip p : now) {
             Circle c = new Circle(7);
-            c.setStroke(RED);
-            c.setStrokeWidth(2);
-            c.setFill(p.done() ? RED : Color.TRANSPARENT);
-            if (p.stretch() && !p.done()) {
-                c.getStrokeDashArray().setAll(3.0, 3.0);
+            c.getStyleClass().add("pip");
+            if (p.done()) {
+                c.getStyleClass().add("pip-done");
+            }
+            if (p.stretch()) {
+                c.getStyleClass().add("pip-stretch");
             }
             if (p.current()) {
-                c.setStroke(Color.web("#8E2A15"));
-                c.setStrokeWidth(3.5);
+                c.getStyleClass().add("pip-current");
             }
             pips.getChildren().add(c);
         }
@@ -455,7 +460,7 @@ public final class DayView {
             Label text = new Label(e.name() + "  " + Minutes.format(e.start()) + "–" + Minutes.format(e.end()));
             Button remove = new Button();
             remove.getStyleClass().add("icon-button");
-            remove.setGraphic(Icons.of("close", INK, 14));
+            remove.setGraphic(Icons.ink("close", 14));
             remove.setAccessibleText("Remove " + e.name());
             remove.setId("remove-" + e.id());
             remove.setOnAction(ev -> act(() -> state.removeEvent(e.id())));

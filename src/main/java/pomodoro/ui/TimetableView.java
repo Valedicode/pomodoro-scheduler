@@ -31,7 +31,12 @@ final class TimetableView extends HBox {
     private static final Color INK = Color.web("#1B1A18");
     private static final Color WHITE = Color.WHITE;
 
-    private record Tone(String background, Color text, String border) {}
+    /** @param lightText the block is dark, so its text (and the topic field in it) is light */
+    private record Tone(String background, Color text, String border, boolean lightText) {
+        Tone(String background, Color text, String border) {
+            this(background, text, border, text.equals(Color.WHITE));
+        }
+    }
 
     private final DayState state;
     private final Pane labels = new Pane();
@@ -54,7 +59,7 @@ final class TimetableView extends HBox {
     void update(Plan plan, double fraction) {
         progress.set(fraction);
         List<Status> statuses = plan.blocks().stream().map(state.timer()::status).toList();
-        Object signature = List.of(plan.blocks(), statuses);
+        Object signature = List.of(plan.blocks(), statuses, Theme.isDark());
         if (signature.equals(drawn) || typingTopic()) {
             return;     // nothing changed, or redrawing now would take the cursor away from a topic field
         }
@@ -89,7 +94,7 @@ final class TimetableView extends HBox {
         for (int h = t0 / 60; h <= t1 / 60; h++) {
             double y = (h * 60 - t0) * PX;
             Region line = new Region();
-            line.setStyle("-fx-background-color: #ECE8E1;");
+            line.getStyleClass().add("hour-line");
             line.setLayoutY(y);
             line.setPrefHeight(1);
             line.prefWidthProperty().bind(grid.widthProperty());
@@ -118,7 +123,7 @@ final class TimetableView extends HBox {
     // ---- one block -----------------------------------------------------------------------
 
     private Node blockNode(Block b, Status status, int t0) {
-        Tone tone = tone(b, status);
+        Tone tone = tone(b, status, Theme.isDark());
         boolean tall = b.duration() >= 30;
         double radius = tall ? 12 : 8;
         double height = b.duration() * PX - 2;
@@ -148,7 +153,7 @@ final class TimetableView extends HBox {
 
         Node text;
         if (b.kind() == BlockKind.FOCUS) {
-            TextField topic = topicField(b, tone.text);
+            TextField topic = topicField(b, tone.lightText);
             if (b.duration() * PX >= 96) {
                 VBox column = new VBox(2, title, sub(b, tone.text));
                 VBox.setMargin(topic, new Insets(8, 0, 0, 0));
@@ -213,12 +218,11 @@ final class TimetableView extends HBox {
         return l;
     }
 
-    private TextField topicField(Block b, Color textColor) {
+    private TextField topicField(Block b, boolean lightText) {
         TextField topic = new TextField(state.topic(b.session()));
         topic.getStyleClass().add("topic");
         topic.setPromptText("What will you work on?");
         topic.setAccessibleText("Topic for session " + b.session());
-        boolean lightText = textColor.equals(WHITE);
         topic.setStyle(lightText
                 ? "-fx-background-color: rgba(255,255,255,0.14); -fx-border-color: rgba(255,255,255,0.6);"
                         + " -fx-text-fill: white; -fx-prompt-text-fill: rgba(255,255,255,0.85);"
@@ -246,7 +250,10 @@ final class TimetableView extends HBox {
         };
     }
 
-    private static Tone tone(Block b, Status status) {
+    private static Tone tone(Block b, Status status, boolean dark) {
+        if (dark) {
+            return darkTone(b, status);
+        }
         String line = "-fx-border-style: segments(6, 4); -fx-border-width: ";
         return switch (b.kind()) {
             case FOCUS -> switch (status) {
@@ -270,6 +277,35 @@ final class TimetableView extends HBox {
             case LEISURE -> new Tone(
                     "linear-gradient(from 0px 0px to 14px 14px, repeat, #E4D9F2 0%, #E4D9F2 50%, #F7F3FB 50%, #F7F3FB 100%)",
                     Color.web("#3F2467"), "-fx-border-color: #9C84C4; " + line + "1;");
+        };
+    }
+
+    /** The same blocks on a dark page: deep tints instead of pale ones, light text everywhere. */
+    private static Tone darkTone(Block b, Status status) {
+        String line = "-fx-border-style: segments(6, 4); -fx-border-width: ";
+        Color light = Color.web("#F2EEE8");
+        return switch (b.kind()) {
+            case FOCUS -> switch (status) {
+                case ACTIVE -> new Tone("#8E2A15", WHITE, "", true);
+                case DONE -> new Tone("#3A2420", Color.web("#F0B8A8"), "", true);
+                case SKIPPED -> new Tone("#262421", Color.web("#8F8981"), "", true);
+                case TODO -> b.stretch()
+                        ? new Tone("#211F1C", Color.web("#FF9D84"), "-fx-border-color: #D4533A; " + line + "2;", true)
+                        : new Tone("#B93A22", WHITE, "", true);
+            };
+            case BREAK, LONG_BREAK -> switch (status) {
+                case ACTIVE -> new Tone("#1F7A68", WHITE, "", true);
+                case DONE -> new Tone("#1B2A27", Color.web("#86AFA5"), "", true);
+                case SKIPPED -> new Tone("#262421", Color.web("#8F8981"), "", true);
+                case TODO -> new Tone("#1E3A33", Color.web("#BDE5D9"), "", true);
+            };
+            case MEAL -> new Tone("#4A3B1C", Color.web("#F3DFA8"), "", true);
+            case GYM -> new Tone("#24406E", WHITE, "", true);
+            case WAKE -> new Tone("transparent", Color.web("#A9A39A"), "-fx-border-color: #5A554D; " + line + "1;", true);
+            case EVENT -> new Tone("#211F1C", light, "-fx-border-color: #F2EEE8; -fx-border-width: 2;", true);
+            case LEISURE -> new Tone(
+                    "linear-gradient(from 0px 0px to 14px 14px, repeat, #3A2E52 0%, #3A2E52 50%, #2B2240 50%, #2B2240 100%)",
+                    Color.web("#E0D2F7"), "-fx-border-color: #7B63A6; " + line + "1;", true);
         };
     }
 }
