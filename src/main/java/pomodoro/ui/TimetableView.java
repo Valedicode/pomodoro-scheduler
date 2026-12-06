@@ -6,6 +6,7 @@ import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
@@ -43,6 +44,13 @@ final class TimetableView extends HBox {
     private final Pane grid = new Pane();
     private final DoubleProperty progress = new SimpleDoubleProperty();
     private Object drawn;
+
+    private java.util.function.Consumer<Block> onEdit = b -> {};
+
+    /** Called when the user asks to edit a block (an upcoming session or a one-off event). */
+    void onEdit(java.util.function.Consumer<Block> handler) {
+        onEdit = handler;
+    }
 
     TimetableView(DayState state) {
         super(12);
@@ -186,6 +194,16 @@ final class TimetableView extends HBox {
         }
         if (status == Status.DONE) {
             right.getChildren().add(Icons.of("check", tone.text, 18));
+        }
+        boolean editable = b.kind() == BlockKind.EVENT || (b.kind() == BlockKind.FOCUS && status == Status.TODO);
+        if (editable) {
+            Button edit = new Button("Edit");
+            edit.setId("edit-" + b.kind().name().toLowerCase() + "-" + b.start());
+            edit.setAccessibleText("Edit " + b.title());
+            edit.setStyle("-fx-background-color: transparent; -fx-padding: 0 2 0 2; -fx-underline: true;"
+                    + " -fx-cursor: hand; -fx-font-size: 12.5px; " + fill(tone.text));
+            edit.setOnAction(e -> onEdit.accept(b));
+            right.getChildren().add(edit);
         }
         Label range = new Label(Minutes.format(b.start()) + "–" + Minutes.format(b.end()));
         range.setStyle("-fx-font-size: 12.5px; " + fill(tone.text));

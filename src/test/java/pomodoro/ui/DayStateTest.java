@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import pomodoro.core.BlockKind;
 import pomodoro.core.DayConfig;
 import pomodoro.core.DayType;
+import pomodoro.core.FixedEvent;
 import pomodoro.core.Minutes;
 import pomodoro.core.Plan;
 import pomodoro.session.InMemorySessionStore;
@@ -299,5 +300,48 @@ class DayStateTest {
         }
 
         assertTrue(day.goalReached(day.timer().plan()));
+    }
+
+    @Test
+    void aSessionCanGetItsOwnShorterLengthAndGoBackToNormal() {
+        day.setSessionLength(2, 30);
+
+        assertEquals(30, day.sessionLength(2));
+        assertEquals(30, day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().duration());
+
+        day.setSessionLength(2, null);
+        assertNull(day.sessionLength(2));
+        assertEquals(50, day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().duration());
+
+        day.setSessionLength(2, 1);                                // clamped, not rejected
+        assertEquals(5, day.sessionLength(2));
+        day.setSessionLength(2, 50);                               // the usual length is no override
+        assertNull(day.sessionLength(2));
+    }
+
+    @Test
+    void otherAdjustmentsKeepTheManualLength() {
+        day.setSessionLength(3, 25);
+
+        day.pushBack();
+        day.toggleDropStretch();
+        day.setStart(day.start());
+
+        assertEquals(25, day.sessionLength(3));
+    }
+
+    @Test
+    void anEventCanBeEdited() {
+        day.addEvent("Call", Minutes.parse("10:00"), 60);
+        String id = day.adjustments().events().getFirst().id();
+
+        day.updateEvent(id, "  Dentist ", Minutes.parse("11:00"), 45);
+
+        FixedEvent e = day.adjustments().events().getFirst();
+        assertEquals(id, e.id());
+        assertEquals("Dentist", e.name());
+        assertEquals(Minutes.parse("11:00"), e.start());
+        assertEquals(Minutes.parse("11:45"), e.end());
+        assertEquals(1, day.adjustments().events().size());
     }
 }

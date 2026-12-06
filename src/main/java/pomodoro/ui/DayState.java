@@ -111,7 +111,8 @@ public final class DayState {
     /** Moves the start of the plan (minutes since midnight). Blocks already over by then drop out. */
     public void setStart(int minutes) {
         apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
-                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), minutes));
+                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), minutes,
+                adjustments.sessionLengths()));
     }
 
     public void pushBack() {
@@ -153,6 +154,43 @@ public final class DayState {
                 adjustments.skippedMeals(), events));
     }
 
+    /** Changes an event's name, start and length. The same limits as when adding one apply. */
+    public void updateEvent(String id, String name, int start, int length) {
+        int begin = Math.max(0, Math.min(start, 24 * 60 - 15));
+        int end = Math.min(24 * 60, begin + Math.max(15, Math.min(480, length)));
+        String label = name == null || name.isBlank() ? "Event" : name.trim();
+        List<FixedEvent> events = new ArrayList<>(adjustments.events());
+        events.replaceAll(e -> e.id().equals(id) ? new FixedEvent(id, label, begin, end) : e);
+        apply(copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(), adjustments.dropStretch(),
+                adjustments.skippedMeals(), events));
+    }
+
+    /** The usual focus length from setup, in minutes. */
+    public int usualFocus() {
+        return config.focus();
+    }
+
+    /** The manual length of a session that has not started, or null when it has the usual length. */
+    public Integer sessionLength(int session) {
+        return adjustments.sessionLengths().get(session);
+    }
+
+    /**
+     * Sets a session's length by hand, for example a shorter one that fits a gap the usual one does not.
+     * Null (or the usual length) goes back to normal. Kept between 5 and 180 minutes.
+     */
+    public void setSessionLength(int session, Integer minutes) {
+        java.util.Map<Integer, Integer> lengths = new java.util.HashMap<>(adjustments.sessionLengths());
+        if (minutes == null || minutes == config.focus()) {
+            lengths.remove(session);
+        } else {
+            lengths.put(session, Math.max(DayAdjustments.MIN_SESSION, Math.min(DayAdjustments.MAX_SESSION, minutes)));
+        }
+        apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), adjustments.startAt(),
+                lengths));
+    }
+
     public void removeEvent(String id) {
         List<FixedEvent> events = new ArrayList<>(adjustments.events());
         events.removeIf(e -> e.id().equals(id));
@@ -162,7 +200,8 @@ public final class DayState {
 
     private DayAdjustments copy(DayType type, int wake, int late, boolean dropStretch, Set<String> skipped,
             List<FixedEvent> events) {
-        return new DayAdjustments(type, wake, late, dropStretch, skipped, events, adjustments.startAt());
+        return new DayAdjustments(type, wake, late, dropStretch, skipped, events, adjustments.startAt(),
+                adjustments.sessionLengths());
     }
 
     private void apply(DayAdjustments updated) {

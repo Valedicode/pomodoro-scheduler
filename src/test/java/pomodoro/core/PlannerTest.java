@@ -482,4 +482,43 @@ class PlannerTest {
             }
         }
     }
+
+    // ---- manual session lengths ----------------------------------------------------------
+
+    private static DayAdjustments withLength(DayAdjustments a, int session, int minutes) {
+        return new DayAdjustments(a.dayType(), a.wake(), a.lateMinutes(), a.dropStretch(), a.skippedMeals(),
+                a.events(), a.startAt(), java.util.Map.of(session, minutes));
+    }
+
+    @Test
+    void aManualLengthMakesASessionFitAGapTheUsualOneDoesNot() {
+        // 12:00 to lunch at 12:30 is 30 minutes: a normal session does not fit
+        DayAdjustments a = withLength(DayAdjustments.startingAt(CFG, t("12:00")), 1, 20);
+
+        Plan p = plan(CFG, a);
+
+        Block s1 = p.queue().getFirst();
+        assertEquals(t("12:00"), s1.start());
+        assertEquals(t("12:20"), s1.end());
+        assertTrue(s1.shortened());                              // shown as short, since it is under 50
+        assertEquals(t("12:30"), p.queue().get(1).end());        // the break after it fits before lunch
+        assertEquals(t("13:40"), p.queue().get(2).start());      // and session 2 has the usual length after it
+        assertEquals(50, p.queue().get(2).duration());
+    }
+
+    @Test
+    void aManualLengthOnlyChangesThatSession() {
+        Plan usual = plan(CFG, DayAdjustments.startingAt(CFG, t("09:00")));
+        Plan edited = plan(CFG, withLength(DayAdjustments.startingAt(CFG, t("09:00")), 2, 35));
+
+        assertEquals(usual.queue().get(0), edited.queue().get(0));
+        assertEquals(35, edited.queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().duration());
+        assertEquals(50, edited.queue().stream().filter(b -> b.session() == 3).findFirst().orElseThrow().duration());
+    }
+
+    @Test
+    void manualLengthsMustBeSensible() {
+        assertThrows(IllegalArgumentException.class, () -> withLength(NORMAL, 1, 4));
+        assertThrows(IllegalArgumentException.class, () -> withLength(NORMAL, 1, 181));
+    }
 }
