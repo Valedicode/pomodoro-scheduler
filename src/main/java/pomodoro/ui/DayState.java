@@ -37,7 +37,11 @@ public final class DayState {
      * What the break prompt says. {@code startLabel} is null when nothing follows;
      * {@code extendWhat} is "session" or "break", whichever the extra time would go to.
      */
-    public record Prompt(String title, String message, String startLabel, String extendWhat) {}
+    public record Prompt(String title, String message, String startLabel, String extendWhat, boolean startDisabled) {
+        public Prompt(String title, String message, String startLabel, String extendWhat) {
+            this(title, message, startLabel, extendWhat, false);
+        }
+    }
 
     public static final int PUSH_STEP = 30;
     public static final int MAX_PUSH = 180;
@@ -319,8 +323,13 @@ public final class DayState {
         return switch (timer.state()) {
             case RUNNING -> "Pause";
             case PAUSED -> "Resume";
-            case IDLE, PROMPT -> "Start";
+            case IDLE, PROMPT -> waiting() ? "Starts at " + Minutes.format(timer.next().start()) : "Start";
         };
+    }
+
+    /** True while a fixed block is in the way: the next block cannot start until its planned time. */
+    public boolean waiting() {
+        return timer.secondsUntilNext() > 0;
     }
 
     public boolean running() {
@@ -352,6 +361,11 @@ public final class DayState {
         timer.skip();
     }
 
+    /** Ends the running block now and counts it; the break prompt opens. */
+    public void finishEarly() {
+        timer.finishEarly();
+    }
+
     /** The line for the block after the one on show, or null when nothing is left at all. */
     public String upNext() {
         List<Block> up = timer.upcoming();
@@ -380,6 +394,16 @@ public final class DayState {
         if (next == null) {
             return new Prompt(focusEnded ? "Session " + ended.session() + " done" : "Break over",
                     "That was the last block of the day.", null, extend);
+        }
+        Block fixed = timer.waitingFor();
+        if (fixed != null) {
+            String what = next.kind() == BlockKind.FOCUS ? "Session " + next.session()
+                    : "The " + next.duration() + " min break";
+            return new Prompt(focusEnded ? "Session " + ended.session() + " done" : "Break over",
+                    fixed.title() + " is " + Minutes.format(fixed.start()) + " to " + Minutes.format(fixed.end())
+                            + (focusEnded ? ", so no break is needed. " : ". ") + what + " starts at "
+                            + Minutes.format(next.start()) + ".",
+                    "Starts at " + Minutes.format(next.start()), extend, true);
         }
         if (next.kind() == BlockKind.FOCUS) {
             return new Prompt(focusEnded ? "Session " + ended.session() + " done" : "Break over",

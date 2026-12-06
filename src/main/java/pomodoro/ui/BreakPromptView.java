@@ -90,6 +90,7 @@ final class BreakPromptView extends StackPane {
         boolean hasNext = p.startLabel() != null;
         primary.setText(hasNext ? p.startLabel() : "Close");
         primary.setUserData(hasNext ? "start" : null);
+        primary.setDisable(p.startDisabled());
         extendLabel.setText("Need more time? Add minutes to this " + p.extendWhat() + ".");
         if (!isVisible()) {
             setVisible(true);

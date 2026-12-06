@@ -105,6 +105,20 @@ class DayViewTest {
     }
 
     @Test
+    void finishEarlyCountsTheSessionAndOpensThePrompt() {
+        assertFalse(Fx.call(() -> node("timer-finish").isVisible()));    // only while a block runs
+        click("timer-toggle");
+        seconds += 20 * 60;
+
+        click("timer-finish");
+
+        assertEquals(State.PROMPT, day.timer().state());
+        assertEquals(1, day.coreDone());
+        assertTrue(shown("break-prompt"));
+        assertFalse(Fx.call(() -> node("timer-finish").isVisible()));
+    }
+
+    @Test
     void theMainButtonStartsAndPauses() {
         assertEquals("Start", Fx.call(() -> ((Button) node("timer-toggle")).getText()));
 

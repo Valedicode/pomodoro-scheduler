@@ -11,7 +11,8 @@ The plan is a **frame to lean on, not a minute-exact schedule**: the timer walks
 - **Core and stretch sessions**: core sessions make a good day, stretch sessions are a bonus and are dropped first when time is short. Normal days aim for 6 + 2, light days 4 + 0, off days 2 + 0 (all editable).
 - **Using a gap well**: full sessions first. If slightly shorter breaks let one more full session fit, they shrink just enough. A leftover of at least half a session becomes a shortened session that still counts.
 - **Integrated timer** with a progress ring. When a block ends the session is counted automatically and a prompt asks whether to **start the break** (or the next session) or **add more minutes** to the block that just ended. Added time, and time spent waiting on the prompt, delays the rest of the day.
-- **Skipping** a block does not count it and does not leave a break owed, so the next block starts right now.
+- **Skipping** a block does not count it and does not leave a break owed, so the next block starts right now. **Finish early** ends a session you did sooner than planned: it counts and offers the break.
+- **Meals are respected**: a block never starts on top of a meal, the gym or an event. If one is in the way, the prompt says so and Start waits until it is over.
 - **Adjust today**: change the day type, move the start, push the day back, drop stretch sessions, skip a meal, or add one-off events. The rest of the day re-flows.
 - **A topic per session** ("What will you work on?") shown in the timetable and under the timer.
 - **Mini timer**: a small always-on-top window with the time, Start/Pause, and the break prompt, so you can work in other apps. Drag its edges or corners to resize it; the time scales with the width.
