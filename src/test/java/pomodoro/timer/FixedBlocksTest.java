@@ -133,4 +133,28 @@ class FixedBlocksTest {
         assertEquals(State.IDLE, timer.state());
         assertEquals(0, day.coreDone());
     }
+
+    @Test
+    void addingTimeThatRunsIntoTheMealIsWarnedAbout() {
+        openAt("11:25");
+        timer.start();
+        runOut();                                              // ends 12:15, lunch is at 12:30: 15 minutes free
+
+        DayState.Prompt p = day.prompt();
+
+        assertEquals(15, p.extendFree());
+        assertTrue(p.extendNote().contains("Lunch starts at 12:30"), p.extendNote());
+        assertTrue(!p.runsInto(10));
+        assertTrue(p.runsInto(20));
+    }
+
+    @Test
+    void noWarningWhenNothingFixedIsNear() {
+        openAt("08:25");
+        timer.start();
+        runOut();                                              // ends 09:15, lunch is over three hours away
+
+        assertNull(day.prompt().extendNote());
+        assertTrue(!day.prompt().runsInto(60));
+    }
 }
