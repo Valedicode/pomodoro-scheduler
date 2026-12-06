@@ -101,11 +101,29 @@ public final class DayState {
 
     private final Set<Integer> celebrated = new HashSet<>();
     private boolean dayCelebrated;
-    private java.util.function.Consumer<Celebration> onCelebrate = c -> {};
+    private final java.util.List<java.util.function.Consumer<Celebration>> celebrateListeners = new ArrayList<>();
 
-    /** What to do when a session is completed or the day is done. Each happens once, however often time is added. */
+    /** Replaces every listener with this one (or with none); tests and a single screen use it. */
     public void setOnCelebrate(java.util.function.Consumer<Celebration> action) {
-        onCelebrate = action == null ? c -> {} : action;
+        celebrateListeners.clear();
+        if (action != null) {
+            celebrateListeners.add(action);
+        }
+    }
+
+    /** Adds a listener for when a session is completed or the day is done. Each happens once, however often time is added. */
+    public void addOnCelebrate(java.util.function.Consumer<Celebration> action) {
+        celebrateListeners.add(action);
+    }
+
+    public void removeOnCelebrate(java.util.function.Consumer<Celebration> action) {
+        celebrateListeners.remove(action);
+    }
+
+    private void fire(Celebration c) {
+        for (var listener : java.util.List.copyOf(celebrateListeners)) {
+            listener.accept(c);
+        }
     }
 
     private void celebrateIfDue() {
@@ -118,7 +136,7 @@ public final class DayState {
         if (timer.next() == null && !dayCelebrated) {
             dayCelebrated = true;
             int seconds = store.sessions().stream().mapToInt(pomodoro.session.CompletedSession::focusSeconds).sum();
-            onCelebrate.accept(new Celebration(CelebrationKind.DAY, "What a day!",
+            fire(new Celebration(CelebrationKind.DAY, "What a day!",
                     "Pomo evolved! " + store.completed() + " sessions and " + (seconds / 3600) + " h "
                             + "%02d".formatted(seconds / 60 % 60) + " min of focus."));
         } else if (newSession) {
@@ -127,7 +145,7 @@ public final class DayState {
                     ? "Daily goal reached! All " + plan.coreSessions() + " core sessions are done."
                     : "Pomo gained " + ended.duration() + " min of focus! " + store.completedCore() + " of "
                             + plan.coreSessions() + " core sessions done.";
-            onCelebrate.accept(new Celebration(CelebrationKind.SESSION, "Session " + ended.session() + " complete!",
+            fire(new Celebration(CelebrationKind.SESSION, "Session " + ended.session() + " complete!",
                     detail));
         }
     }

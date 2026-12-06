@@ -53,15 +53,15 @@ class DayViewSnapshotTest {
             }
             if (Boolean.getBoolean("ui.snapshot.celebrate")) {      // Pomo mid-bounce, the box mostly typed
                 boolean dayDone = Boolean.getBoolean("ui.snapshot.celebrate.day");
-                CelebrationView celebration = (CelebrationView) view.root().lookup("#celebration");
+                CelebrationView celebration = (CelebrationView) shown.lookup("#celebration");
                 celebration.play(dayDone
                         ? new DayState.Celebration(DayState.CelebrationKind.DAY, "What a day!",
                                 "Pomo evolved! 8 sessions and 6 h 40 min of focus.")
                         : new DayState.Celebration(DayState.CelebrationKind.SESSION, "Session 1 complete!",
                                 "Pomo gained 50 min of focus! 1 of 6 core sessions done."));
                 celebration.jumpTo(javafx.util.Duration.millis(1300));
-                view.root().applyCss();
-                view.root().layout();
+                shown.applyCss();
+                shown.layout();
             }
             WritableImage image = scene.snapshot(null);
             BufferedImage buffered = new BufferedImage((int) image.getWidth(), (int) image.getHeight(),

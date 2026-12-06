@@ -191,6 +191,8 @@
     -fx-padding: 16 36 16 20;
 }
 .dialogue-text { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.celebration-compact .dialogue-text { -fx-font-size: 12px; }
+.celebration-compact .dialogue-box { -fx-padding: 10 22 10 12; -fx-background-radius: 12; -fx-border-radius: 12; -fx-border-width: 2; }
 .dialogue-more { -fx-font-size: 12px; -fx-text-fill: -ink; -fx-padding: 0 -22 -6 0; }
 
 .mini-time { -fx-font-size: 44px; -fx-font-weight: bold; }
