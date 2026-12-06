@@ -83,7 +83,7 @@ final class BlockEditorView extends StackPane {
 
         Label title = heading("Edit session " + block.session());
         Label hint = new Label("Make this session shorter (or longer) than the usual " + usual
-                + " min, for example to fit a gap before a meal. The rest of the day re-flows around it.");
+                + " min, for example to fill the gap before a meal. The rest of the day re-flows around it.");
         hint.getStyleClass().add("muted");
         hint.setWrapText(true);
 
@@ -103,6 +103,17 @@ final class BlockEditorView extends StackPane {
                 field.set(minutes);
             });
             quick.getChildren().add(b);
+        }
+        int gap = state.gapFrom(block);
+        if (gap > 0 && !QUICK.contains(gap)) {
+            Button fill = new Button("Fill gap · " + gap + " min");
+            fill.getStyleClass().add("outline");
+            fill.setId("edit-fill");
+            fill.setOnAction(e -> {
+                length[0] = gap;
+                field.set(gap);
+            });
+            quick.getChildren().add(fill);
         }
         Button usualButton = new Button("Usual · " + usual + " min");
         usualButton.getStyleClass().add("outline");

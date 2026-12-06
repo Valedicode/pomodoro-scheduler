@@ -139,6 +139,19 @@ class DayViewTest {
     }
 
     @Test
+    void fillGapSetsTheLengthToTheTimeBeforeTheNextMeal() {
+        var plan = day.timer().plan();
+        var s4 = plan.queue().stream().filter(b -> b.session() == 4).findFirst().orElseThrow();
+        var lunch = plan.blocks().stream().filter(b -> b.title().equals("Lunch")).findFirst().orElseThrow();
+
+        click("edit-focus-" + s4.start());
+        click("edit-fill");
+        click("edit-save");
+
+        assertEquals(lunch.start() - s4.start(), day.sessionLength(4));
+    }
+
+    @Test
     void cancelLeavesTheSessionAlone() {
         int start = day.timer().plan().queue().stream().filter(b -> b.session() == 2).findFirst().orElseThrow().start();
 

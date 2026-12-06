@@ -320,6 +320,18 @@ class DayStateTest {
     }
 
     @Test
+    void theGapRunsFromTheSessionToTheNextFixedBlock() {
+        var plan = day.timer().plan();
+        var s4 = plan.queue().stream().filter(b -> b.session() == 4).findFirst().orElseThrow();
+        var lunch = plan.blocks().stream().filter(b -> b.title().equals("Lunch")).findFirst().orElseThrow();
+
+        assertEquals(lunch.start() - s4.start(), day.gapFrom(s4));
+        day.setSessionLength(4, day.gapFrom(s4));                  // filling it leaves no break and no hole
+        var filled = day.timer().plan().queue().stream().filter(b -> b.session() == 4).findFirst().orElseThrow();
+        assertEquals(lunch.start(), filled.end());
+    }
+
+    @Test
     void otherAdjustmentsKeepTheManualLength() {
         day.setSessionLength(3, 25);
 
