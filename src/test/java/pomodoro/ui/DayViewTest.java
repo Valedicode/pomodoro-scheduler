@@ -166,6 +166,33 @@ class DayViewTest {
     }
 
     @Test
+    void aFinishedSessionPopsUpTheCelebrationAndClickingClosesIt() {
+        assertFalse(shown("celebration"));
+        click("timer-toggle");
+        runOut();
+
+        assertTrue(shown("celebration"));
+        assertTrue(shown("break-prompt"));                        // the prompt is still there underneath
+
+        Fx.run(() -> ((CelebrationView) node("celebration")).close());
+        assertFalse(shown("celebration"));
+    }
+
+    @Test
+    void theCelebrationTypesItsMessageOut() throws InterruptedException {
+        click("timer-toggle");
+        runOut();
+
+        String text = "";
+        for (int i = 0; i < 60 && !text.contains("core sessions done"); i++) {
+            Thread.sleep(100);
+            text = Fx.call(() -> ((CelebrationView) node("celebration")).shownText());
+        }
+        assertTrue(text.startsWith("Session 1 complete!"), text);
+        assertTrue(text.contains("1 of 6 core sessions done"), text);
+    }
+
+    @Test
     void theMainButtonStartsAndPauses() {
         assertEquals("Start", Fx.call(() -> ((Button) node("timer-toggle")).getText()));
 

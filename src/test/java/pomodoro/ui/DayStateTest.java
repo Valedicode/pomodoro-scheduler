@@ -344,4 +344,75 @@ class DayStateTest {
         assertEquals(Minutes.parse("11:45"), e.end());
         assertEquals(1, day.adjustments().events().size());
     }
+
+    // ---- celebrations --------------------------------------------------------------------
+
+    private final java.util.List<DayState.Celebration> celebrations = new java.util.ArrayList<>();
+
+    @Test
+    void aFinishedSessionCelebratesOnceAndABreakDoesNot() {
+        day.setOnCelebrate(celebrations::add);
+
+        finishNextBlock();                                         // session 1
+        assertEquals(1, celebrations.size());
+        assertEquals(DayState.CelebrationKind.SESSION, celebrations.getFirst().kind());
+        assertEquals("Session 1 complete!", celebrations.getFirst().title());
+        assertTrue(celebrations.getFirst().detail().contains("50 min of focus"), celebrations.getFirst().detail());
+        assertTrue(celebrations.getFirst().detail().contains("1 of 6 core sessions"), celebrations.getFirst().detail());
+
+        finishNextBlock();                                         // the break after it
+        assertEquals(1, celebrations.size());
+    }
+
+    @Test
+    void addingTimeToASessionDoesNotCelebrateItAgain() {
+        day.setOnCelebrate(celebrations::add);
+        finishNextBlock();
+
+        day.timer().extend(10);
+        advanceMinutes(10);
+        day.timer().tick();
+
+        assertEquals(1, celebrations.size());
+    }
+
+    @Test
+    void aSkippedSessionDoesNotCelebrate() {
+        day.setOnCelebrate(celebrations::add);
+        day.timer().start();
+        advanceMinutes(5);
+
+        day.skip();
+
+        assertTrue(celebrations.isEmpty());
+    }
+
+    @Test
+    void finishingEarlyCelebratesTheSessionAtItsRealLength() {
+        day.setOnCelebrate(celebrations::add);
+        day.timer().start();
+        advanceMinutes(20);
+
+        day.finishEarly();
+
+        assertEquals(1, celebrations.size());
+        assertTrue(celebrations.getFirst().detail().contains("20 min of focus"), celebrations.getFirst().detail());
+    }
+
+    @Test
+    void theEndOfTheDayHasItsOwnBiggerCelebration() {
+        day.setOnCelebrate(celebrations::add);
+        while (!day.timer().isDayOver()) {
+            if (day.waiting()) {
+                seconds = day.timer().next().start() * 60;         // a meal is on: wait for it to pass
+            }
+            finishNextBlock();
+        }
+
+        DayState.Celebration last = celebrations.getLast();
+        assertEquals(DayState.CelebrationKind.DAY, last.kind());
+        assertEquals("What a day!", last.title());
+        assertEquals(1, celebrations.stream().filter(c -> c.kind() == DayState.CelebrationKind.DAY).count());
+        assertEquals(8, celebrations.size());                      // 7 sessions, then the day (the last one is a session too)
+    }
 }
