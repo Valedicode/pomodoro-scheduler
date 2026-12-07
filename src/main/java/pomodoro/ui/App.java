@@ -42,6 +42,7 @@ public final class App extends Application {
         showSetup();
         stage.setTitle("pomo/day");
         stage.getIcons().add(new javafx.scene.image.Image(App.class.getResource("icon.png").toExternalForm()));
+        TitleBar.follow(stage);
         stage.setMinWidth(Math.min(980, width));
         stage.setMinHeight(Math.min(560, height));
         stage.setScene(scene);
@@ -72,6 +73,7 @@ public final class App extends Application {
         miniView = new MiniView(day, this::showFull);
         miniStage = new Stage(StageStyle.UTILITY);
         miniView.configure(miniStage);
+        TitleBar.follow(miniStage);
         miniStage.setOnHidden(e -> showFull());
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         miniStage.setX(screen.getMaxX() - 320 - 24);
