@@ -41,6 +41,7 @@ public final class App extends Application {
         Theme.attach(scene);
         showSetup();
         stage.setTitle("pomo/day");
+        stage.getIcons().add(new javafx.scene.image.Image(App.class.getResource("icon.png").toExternalForm()));
         stage.setMinWidth(Math.min(980, width));
         stage.setMinHeight(Math.min(560, height));
         stage.setScene(scene);
