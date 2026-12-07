@@ -36,7 +36,7 @@ Copy-Item (Join-Path $root "target\$jar") $staging
 $out = Join-Path $root 'target\app'
 & $jpackage --type app-image --name $name --app-version ($version -replace '-SNAPSHOT', '') `
     --input $staging --main-jar $jar --main-class pomodoro.ui.Launcher `
-    --icon (Join-Path $PSScriptRoot 'pomo.ico') --add-modules 'java.base,java.desktop,jdk.unsupported' --dest $out
+    --icon (Join-Path $PSScriptRoot 'pomo.ico') --add-modules 'java.base,java.desktop,jdk.unsupported' --java-options '--enable-native-access=ALL-UNNAMED' --dest $out
 if ($LASTEXITCODE -ne 0) { throw 'jpackage failed.' }
 $built = Join-Path $out $name
 Write-Output "Built $built (version $version)"
