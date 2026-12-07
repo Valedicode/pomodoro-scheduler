@@ -36,6 +36,15 @@ mvn test                                # run the tests
 
 On the setup screen, enter when you eat and train and when you want to finish, then click **Build my day**. The day screen starts the plan from the current time.
 
+### As a desktop app (Windows)
+To start it from an icon instead of a terminal:
+
+```
+powershell -ExecutionPolicy Bypass -File packaginguild-app.ps1 -Install
+```
+
+This builds an app with its own Java and JavaFX, installs it to `%LOCALAPPDATA%\PomodoroScheduler` and adds a desktop and a Start menu shortcut. Run it again after changing the code (close the app first). To remove it, delete that folder and the two shortcuts.
+
 ## Project layout
 | Package | What it does |
 |---|---|
