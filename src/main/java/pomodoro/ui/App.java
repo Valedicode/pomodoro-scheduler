@@ -22,6 +22,8 @@ public final class App extends Application {
     private Stage stage;
     private Stage miniStage;
     private MiniView miniView;
+    private EndPopup popup;
+    private Stage popupStage;
 
     public static void main(String[] args) {
         launch(args);
@@ -48,6 +50,12 @@ public final class App extends Application {
         stage.setScene(scene);
         stage.setX(screen.getMinX() + (screen.getWidth() - width) / 2);
         stage.setY(screen.getMinY() + (screen.getHeight() - height) / 2);
+        // looking at the app means the pop-up has nothing left to say
+        stage.focusedProperty().addListener((obs, was, focused) -> {
+            if (focused) {
+                closePopup();
+            }
+        });
         stage.show();
     }
 
@@ -66,6 +74,50 @@ public final class App extends Application {
         day.setOnBlockEnd(Chime::play);
         dayView = new DayView(day, this::showSetup, this::showMini);
         scene.setRoot(dayView.root());
+        preparePopup();
+    }
+
+    /** The window that pops up over other apps when a block runs out and no pomo/day window has focus. */
+    private void preparePopup() {
+        popupStage = new Stage(StageStyle.UTILITY);
+        popup = new EndPopup(day,
+                () -> stage.isFocused() || (miniStage != null && miniStage.isFocused()),
+                this::bringAppUp, this::showPopup);
+        Scene popupScene = new Scene(popup.root());
+        popupScene.getStylesheets().add(App.class.getResource(STYLESHEET).toExternalForm());
+        Theme.attach(popupScene);
+        popupStage.setScene(popupScene);
+        popupStage.setTitle("pomo/day");
+        popupStage.setAlwaysOnTop(true);
+        popupStage.setResizable(false);
+        TitleBar.follow(popupStage);
+        popupStage.setOnCloseRequest(e -> closePopup());
+    }
+
+    private void showPopup(boolean show) {
+        if (!show) {
+            popupStage.hide();
+            return;
+        }
+        popupStage.show();
+        popupStage.sizeToScene();
+        popupStage.centerOnScreen();
+        popupStage.toFront();
+        popup.root().requestFocus();        // so a Space typed at that moment presses no button
+    }
+
+    private void closePopup() {
+        if (popup != null) {
+            popup.close();
+        }
+    }
+
+    private void bringAppUp() {
+        showFull();
+        stage.setIconified(false);
+        stage.show();
+        stage.toFront();
+        stage.requestFocus();
     }
 
     /** Swaps the big window for a small one that stays on top. Closing it brings the big one back. */
@@ -95,6 +147,7 @@ public final class App extends Application {
     }
 
     private void stopDayView() {
+        closePopup();
         if (miniView != null) {
             miniView.dispose();
         }

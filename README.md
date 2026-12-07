@@ -20,6 +20,7 @@ The plan is a **frame to lean on, not a minute-exact schedule**: the timer walks
 - **Mini timer**: a small always-on-top window with the time, Start/Pause, Skip, **Finish early**, the break prompt and the celebration, so you can work in other apps. Drag its edges or corners to resize it; the time scales with the width.
 - **Dark mode**: follows your system setting at start, and a **Dark** switch in the header changes it for the session.
 - **A chime** when a block ends (switch it off in the header) and **Space** to start and pause.
+- **A pop-up** on top of your other apps when a block ends and the app does not have focus, with start, add time and open app.
 - Progress lives **in memory only** for now and is lost when you close the app.
 
 ## Motivation
