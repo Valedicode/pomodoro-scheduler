@@ -78,18 +78,13 @@ public final class SetupForm {
         return f;
     }
 
-    /**
-     * Picks a focus length and suggests the usual rhythm for it: 25 min with a 5 min break and 3 sessions
-     * to a unit, 50 min with a 10 min break and 4 to a unit.
-     */
+    /** Picks a focus length and suggests the usual break for it: 25 min with 5, 50 min with 10. */
     public void chooseFocus(int minutes) {
         focus = minutes;
         if (minutes == 25) {
             shortBreak = 5;
-            sessionsPerUnit = 3;
         } else if (minutes == 50) {
             shortBreak = 10;
-            sessionsPerUnit = 4;
         }
     }
 

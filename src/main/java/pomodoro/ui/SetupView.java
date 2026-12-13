@@ -201,7 +201,6 @@ public final class SetupView {
         ChipGroup<Integer> focus = new ChipGroup<>("Focus session length", FOCUS, SetupView::minutes, form.focus, v -> {
             form.chooseFocus(v);
             breaks.selectQuietly(form.shortBreak);
-            unit.set(form.sessionsPerUnit);
         });
 
         boolean custom = !LONG_BREAKS.contains(form.longBreak);

@@ -95,11 +95,13 @@ class MiniViewTest {
     void theStartButtonStartsTheBreakFromThePrompt() {
         click("mini-toggle");
         runOut();
+        int planned = Fx.call(() -> day.timer().next().duration());
 
         click("mini-toggle");
 
         assertEquals(State.RUNNING, day.timer().state());
-        assertEquals(10 * 60, day.timer().remainingSeconds());
+        assertEquals(pomodoro.core.BlockKind.BREAK, Fx.call(() -> day.timer().current().kind()));
+        assertEquals(planned * 60, day.timer().remainingSeconds());
     }
 
     @Test
