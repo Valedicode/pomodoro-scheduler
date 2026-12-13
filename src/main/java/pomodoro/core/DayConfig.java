@@ -59,7 +59,7 @@ public record DayConfig(
                         new Meal("di", "Dinner", Minutes.of(18, 30), 60, false)),
                 new Window(true, Minutes.of(16, 30), 90),
                 new Window(true, Minutes.of(20, 30), 90),
-                50, 10, 30, 4, 10,
+                50, 10, 30, 3, 10,
                 Map.of(
                         DayType.NORMAL, new Goal(8, 0),
                         DayType.LIGHT, new Goal(4, 0),

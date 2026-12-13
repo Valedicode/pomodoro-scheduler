@@ -52,14 +52,15 @@ class SetupFormTest {
     }
 
     @Test
-    void theClassicPomodoroSuggestsThreeSessionsToAUnit() {
+    void aUnitIsThreeSessionsByDefaultWhateverTheFocusLength() {
         SetupForm f = SetupForm.defaults();
-        assertEquals(4, f.sessionsPerUnit);
+        assertEquals(3, f.sessionsPerUnit);
 
         f.chooseFocus(25);
         assertEquals(3, f.sessionsPerUnit);
+        f.sessionsPerUnit = 5;
         f.chooseFocus(50);
-        assertEquals(4, f.sessionsPerUnit);
+        assertEquals(5, f.sessionsPerUnit);              // picking a focus length leaves the unit as set
     }
 
     @Test
