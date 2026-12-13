@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class PlannerTest {
 
-    private static final DayConfig CFG = DayConfig.defaults();
+    private static final DayConfig CFG = SpecDay.config();
     private static final DayAdjustments NORMAL = DayAdjustments.defaults(CFG);
 
     // ---- helpers -------------------------------------------------------------------------
@@ -113,6 +113,19 @@ class PlannerTest {
         assertEquals(2, p.stretchSessions());
         assertTrue(p.fitsCore());
         assertSane(p);
+    }
+
+    @Test
+    void aNormalDayIsEightCoreSessionsByDefault() {
+        // decided: the default normal day is 8 core sessions and no stretch; the spec's day had 6 + 2
+        DayConfig defaults = DayConfig.defaults();
+        Plan p = plan(defaults, DayAdjustments.defaults(defaults));
+
+        assertEquals(new Goal(8, 0), defaults.goals().get(DayType.NORMAL));
+        assertEquals(8, p.placed());
+        assertEquals(8, p.coreSessions());
+        assertEquals(0, p.stretchSessions());
+        assertTrue(p.fitsCore());
     }
 
     @Test

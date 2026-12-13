@@ -20,7 +20,7 @@ import pomodoro.timer.PomodoroTimer.Status;
 
 class PomodoroTimerTest {
 
-    private static final DayConfig CFG = DayConfig.defaults();
+    private static final DayConfig CFG = pomodoro.core.SpecDay.config();
     private static final DayAdjustments ADJ = DayAdjustments.defaults(CFG);
 
     // the spec's example day: S1 starts 08:25 and the day runs exactly as planned

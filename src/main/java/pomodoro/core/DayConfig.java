@@ -61,7 +61,7 @@ public record DayConfig(
                 new Window(true, Minutes.of(20, 30), 90),
                 50, 10, 30, 4, 10,
                 Map.of(
-                        DayType.NORMAL, new Goal(6, 2),
+                        DayType.NORMAL, new Goal(8, 0),
                         DayType.LIGHT, new Goal(4, 0),
                         DayType.OFF, new Goal(2, 0)),
                 Peak.MORNING);

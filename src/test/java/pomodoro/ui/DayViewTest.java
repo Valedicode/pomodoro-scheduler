@@ -30,7 +30,7 @@ class DayViewTest {
     @BeforeEach
     void open() {
         Fx.run(() -> {
-            day = new DayState(DayConfig.defaults(), () -> seconds, new InMemorySessionStore());
+            day = new DayState(pomodoro.core.SpecDay.config(), () -> seconds, new InMemorySessionStore());
             view = new DayView(day, () -> {}, () -> {});
             Scene scene = new Scene(view.root(), 1280, 1000);
             scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());

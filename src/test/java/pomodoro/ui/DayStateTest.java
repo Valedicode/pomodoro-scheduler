@@ -22,7 +22,7 @@ class DayStateTest {
     private int seconds = Minutes.parse("08:25") * 60;
     private final TimeSource clock = () -> seconds;
     private final InMemorySessionStore store = new InMemorySessionStore();
-    private final DayState day = new DayState(DayConfig.defaults(), clock, store);
+    private final DayState day = new DayState(pomodoro.core.SpecDay.config(), clock, store);
 
     private void advanceMinutes(int m) {
         seconds += m * 60;
