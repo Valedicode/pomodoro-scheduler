@@ -154,4 +154,27 @@ class SetupViewTest {
 
         assertEquals(DayConfig.defaults(), built.get());
     }
+
+    @Test
+    void whileADayRunsSetupOffersUpdateOrANewSchedule() {
+        AtomicReference<DayConfig> updated = new AtomicReference<>();
+        SetupView running = Fx.call(() -> {
+            SetupView v = new SetupView(SetupForm.defaults(), built::set, updated::set);
+            new Scene(v.root(), 1200, 2400);
+            v.root().applyCss();
+            v.root().layout();
+            return v;
+        });
+        Button update = (Button) running.root().lookup("#update-day");
+        Button fresh = (Button) running.root().lookup("#build-day");
+        assertNotNull(update);
+        assertEquals("New schedule", fresh.getText());
+
+        Fx.run(update::fire);
+        assertEquals(DayConfig.defaults(), updated.get());
+        assertEquals(null, built.get());
+
+        Fx.run(fresh::fire);
+        assertEquals(DayConfig.defaults(), built.get());
+    }
 }

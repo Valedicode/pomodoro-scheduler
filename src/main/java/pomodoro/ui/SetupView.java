@@ -39,13 +39,26 @@ public final class SetupView {
 
     private final SetupForm form;
     private final Consumer<DayConfig> onBuild;
+    private final Consumer<DayConfig> onUpdate;
     private final Label problem = new Label();
-    private final Button build = new Button("Build my day  →");
+    private final Button build;
+    private final Button update = new Button("Update today  →");
     private final ScrollPane root = new ScrollPane();
 
+    /** Setup before there is a day: one button builds it. */
     public SetupView(SetupForm form, Consumer<DayConfig> onBuild) {
+        this(form, onBuild, null);
+    }
+
+    /**
+     * Setup while a day is running. With {@code onUpdate} there are two ways out: update today, which
+     * keeps the progress and re-plans what is still to come, or start a new schedule from scratch.
+     */
+    public SetupView(SetupForm form, Consumer<DayConfig> onBuild, Consumer<DayConfig> onUpdate) {
         this.form = form;
         this.onBuild = onBuild;
+        this.onUpdate = onUpdate;
+        this.build = new Button(onUpdate == null ? "Build my day  →" : "New schedule");
 
         VBox page = new VBox(24, header(), main());
         page.setMaxWidth(1200);
@@ -68,7 +81,7 @@ public final class SetupView {
     private Node header() {
         Label brand = new Label("pomo/day");
         brand.getStyleClass().add("brand");
-        Label step = new Label("Step 1 of 2 · Setup");
+        Label step = new Label(onUpdate == null ? "Step 1 of 2 · Setup" : "Setup · today is running");
         step.getStyleClass().add("muted");
         HBox header = new HBox(10, logo(), brand, spacer(), step, Theme.switchControl());
         header.setSpacing(16);
@@ -256,9 +269,25 @@ public final class SetupView {
     private Node actions() {
         problem.getStyleClass().add("problem");
         problem.setWrapText(true);
-        build.getStyleClass().add("primary");
+        build.setId("build-day");
         build.setOnAction(e -> onBuild.accept(form.toConfig()));
-        HBox row = new HBox(16, spacer(), problem, build);
+        HBox row = new HBox(16, spacer(), problem);
+        if (onUpdate == null) {
+            build.getStyleClass().add("primary");
+            row.getChildren().add(build);
+        } else {
+            Label hint = new Label("Update keeps today's progress. A new schedule starts the day over.");
+            hint.getStyleClass().add("muted");
+            hint.setWrapText(true);
+            build.getStyleClass().add("outline");
+            build.setAccessibleText("New schedule, starts the day over");
+            update.setId("update-day");
+            update.getStyleClass().add("primary");
+            update.setOnAction(e -> onUpdate.accept(form.toConfig()));
+            build.setMinWidth(Region.USE_PREF_SIZE);    // the hint wraps; the buttons keep their words
+            update.setMinWidth(Region.USE_PREF_SIZE);
+            row.getChildren().addAll(hint, build, update);
+        }
         row.setAlignment(Pos.CENTER_RIGHT);
         row.setPadding(new Insets(4, 0, 0, 0));
         return row;
@@ -271,6 +300,7 @@ public final class SetupView {
         problem.setText(message == null ? "" : message);
         show(problem, message != null);
         build.setDisable(message != null);
+        update.setDisable(message != null);
     }
 
     // ---- small helpers -------------------------------------------------------------------

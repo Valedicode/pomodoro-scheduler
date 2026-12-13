@@ -1,6 +1,9 @@
 package pomodoro.ui;
 
 import java.time.LocalTime;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
@@ -8,6 +11,7 @@ import javafx.scene.layout.Region;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.util.Duration;
 import pomodoro.core.DayConfig;
 import pomodoro.session.InMemorySessionStore;
 import pomodoro.timer.TimeSource;
@@ -24,6 +28,7 @@ public final class App extends Application {
     private MiniView miniView;
     private EndPopup popup;
     private Stage popupStage;
+    private Timeline setupTicker;
 
     public static void main(String[] args) {
         launch(args);
@@ -61,20 +66,50 @@ public final class App extends Application {
 
     @Override
     public void stop() {
+        stopSetupTicker();
         stopDayView();
     }
 
     private void showSetup() {
         stopDayView();
-        scene.setRoot(new SetupView(form, this::showDay).root());
+        if (day == null) {
+            scene.setRoot(new SetupView(form, this::showDay).root());
+            return;
+        }
+        // the day keeps running while setup is open: tick it so a block still ends (and chimes) on time
+        setupTicker = new Timeline(new KeyFrame(Duration.millis(250), e -> day.timer().tick()));
+        setupTicker.setCycleCount(Animation.INDEFINITE);
+        setupTicker.play();
+        scene.setRoot(new SetupView(form, this::showDay, this::updateDay).root());
     }
 
+    /** A brand-new day: everything done so far is thrown away. */
     private void showDay(DayConfig config) {
+        stopSetupTicker();
+        closePopup();
         day = new DayState(config, timeSource(), new InMemorySessionStore());
         day.setOnBlockEnd(Chime::play);
+        preparePopup();
+        openDayView();
+    }
+
+    /** The same day with a changed setup: progress, topics and today's adjustments are kept. */
+    private void updateDay(DayConfig config) {
+        stopSetupTicker();
+        day.updateConfig(config);
+        openDayView();
+    }
+
+    private void openDayView() {
         dayView = new DayView(day, this::showSetup, this::showMini);
         scene.setRoot(dayView.root());
-        preparePopup();
+    }
+
+    private void stopSetupTicker() {
+        if (setupTicker != null) {
+            setupTicker.stop();
+            setupTicker = null;
+        }
     }
 
     /** The window that pops up over other apps when a block runs out and no pomo/day window has focus. */

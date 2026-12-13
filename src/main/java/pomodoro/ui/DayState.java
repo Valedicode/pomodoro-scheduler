@@ -56,7 +56,7 @@ public final class DayState {
     public static final int PUSH_STEP = 30;
     public static final int MAX_PUSH = 180;
 
-    private final DayConfig config;
+    private DayConfig config;
     private final PomodoroTimer timer;
     private final SessionStore store;
     private final Map<Integer, String> topics = new HashMap<>();
@@ -175,6 +175,31 @@ public final class DayState {
 
     public DayAdjustments adjustments() {
         return adjustments;
+    }
+
+    /**
+     * Takes a changed setup and keeps today: sessions done, the running block, topics and today's
+     * adjustments stay; the blocks still to come are planned again. A meal whose "skip" tick changed in
+     * setup follows the new tick; the others keep what was chosen today.
+     */
+    public void updateConfig(DayConfig updated) {
+        Set<String> skipped = new HashSet<>(adjustments.skippedMeals());
+        for (Meal m : updated.meals()) {
+            Meal before = config.meals().stream().filter(o -> o.id().equals(m.id())).findFirst().orElse(null);
+            if (before == null || before.skip() != m.skip()) {
+                if (m.skip()) {
+                    skipped.add(m.id());
+                } else {
+                    skipped.remove(m.id());
+                }
+            }
+        }
+        skipped.removeIf(id -> updated.meals().stream().noneMatch(m -> m.id().equals(id)));
+        config = updated;
+        adjustments = copy(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                adjustments.dropStretch(), skipped, adjustments.events());
+        timer.setAdjustments(adjustments);
+        timer.setConfig(updated);
     }
 
     // ---- today's adjustments ---------------------------------------------------------------
