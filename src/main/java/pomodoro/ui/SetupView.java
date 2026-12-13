@@ -183,9 +183,12 @@ public final class SetupView {
     private Node rhythmCard() {
         ChipGroup<Integer> breaks = new ChipGroup<>("Break length", BREAKS, SetupView::minutes, form.shortBreak,
                 v -> form.shortBreak = v);
+        Stepper unit = new Stepper(form.sessionsPerUnit, 2, 8, "Fewer sessions in a unit",
+                "More sessions in a unit", v -> form.sessionsPerUnit = v);
         ChipGroup<Integer> focus = new ChipGroup<>("Focus session length", FOCUS, SetupView::minutes, form.focus, v -> {
             form.chooseFocus(v);
             breaks.selectQuietly(form.shortBreak);
+            unit.set(form.sessionsPerUnit);
         });
 
         boolean custom = !LONG_BREAKS.contains(form.longBreak);
@@ -205,8 +208,6 @@ public final class SetupView {
                     }
                 });
 
-        Stepper unit = new Stepper(form.sessionsPerUnit, 2, 8, "Fewer sessions in a unit",
-                "More sessions in a unit", v -> form.sessionsPerUnit = v);
         Label unitHint = new Label("sessions in a row, then a long break");
         unitHint.getStyleClass().add("muted");
         HBox unitRow = new HBox(14, unit, unitHint);

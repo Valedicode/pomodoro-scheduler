@@ -52,6 +52,17 @@ class SetupFormTest {
     }
 
     @Test
+    void theClassicPomodoroSuggestsThreeSessionsToAUnit() {
+        SetupForm f = SetupForm.defaults();
+        assertEquals(4, f.sessionsPerUnit);
+
+        f.chooseFocus(25);
+        assertEquals(3, f.sessionsPerUnit);
+        f.chooseFocus(50);
+        assertEquals(4, f.sessionsPerUnit);
+    }
+
+    @Test
     void otherFocusLengthsLeaveTheBreakAlone() {
         SetupForm f = SetupForm.defaults();
         f.shortBreak = 15;
