@@ -31,6 +31,8 @@ final class EndPopup {
     private final Button start = new Button();
     private final HBox extend = new HBox(8);
     private final Timeline refresher;       // the text changes with time, e.g. when a meal is over
+    private final CelebrationView celebration = new CelebrationView(true);
+    private DayState.Celebration pending;   // a celebration that came while nobody was looking at the app
     private State lastState;
     private boolean open;
 
@@ -67,7 +69,14 @@ final class EndPopup {
             onOpenApp.run();
         });
 
-        root.getChildren().addAll(title, message, start, extend, openApp);
+        // the celebration plays here, above the choices: the app's own one is behind this window, or not on screen
+        celebration.getStyleClass().add("celebration-inline");
+        celebration.visibleProperty().addListener((obs, was, shown) -> {
+            if (!shown && open) {
+                window.accept(true);           // fit the window again now the celebration has gone
+            }
+        });
+        root.getChildren().addAll(celebration, title, message, start, extend, openApp);
         root.setAlignment(Pos.TOP_CENTER);
         root.setPadding(new Insets(20));
         root.setPrefWidth(WIDTH);
@@ -75,6 +84,8 @@ final class EndPopup {
         refresher = new Timeline(new KeyFrame(Duration.millis(500), e -> refresh()));
         refresher.setCycleCount(Animation.INDEFINITE);
 
+        // the day celebrates before this listener hears that the block ran out, so keep it for the pop-up
+        state.addOnCelebrate(c -> pending = c);
         lastState = state.timer().state();
         state.timer().addListener(() -> {
             State now = state.timer().state();
@@ -83,9 +94,13 @@ final class EndPopup {
             } else if (lastState != State.PROMPT && !appFocused.getAsBoolean()) {
                 open = true;
                 refresh();
+                if (pending != null) {
+                    celebration.play(pending);
+                }
                 refresher.play();
                 window.accept(true);
             }
+            pending = null;
             lastState = now;
         });
     }
@@ -101,6 +116,7 @@ final class EndPopup {
         }
         open = false;
         refresher.stop();
+        celebration.close();
         window.accept(false);
     }
 

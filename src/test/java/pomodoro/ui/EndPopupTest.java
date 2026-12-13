@@ -102,4 +102,38 @@ class EndPopupTest {
         assertEquals(List.of(true, false), window);
         assertEquals(State.PROMPT, day.timer().state());
     }
+
+    private CelebrationView celebration() {
+        return (CelebrationView) popup.root().getChildren().stream()
+                .filter(n -> n instanceof CelebrationView).findFirst().orElseThrow();
+    }
+
+    @Test
+    void theCelebrationPlaysInThePopUpAboveTheChoices() {
+        runOutASession();
+
+        assertEquals(true, Fx.call(() -> celebration().isOpen()));
+        assertEquals(0, Fx.call(() -> popup.root().getChildren().indexOf(celebration())));
+    }
+
+    @Test
+    void noCelebrationInThePopUpForABreak() {
+        runOutASession();
+        click("popup-start");
+        Fx.run(() -> {
+            seconds += day.timer().remainingSeconds();
+            day.timer().tick();                                  // the break runs out, still not focused
+        });
+
+        assertEquals(List.of(true, false, true), window);
+        assertEquals(false, Fx.call(() -> celebration().isOpen()));
+    }
+
+    @Test
+    void closingThePopUpEndsItsCelebration() {
+        runOutASession();
+        Fx.run(day::toggle);
+
+        assertEquals(false, Fx.call(() -> celebration().isOpen()));
+    }
 }

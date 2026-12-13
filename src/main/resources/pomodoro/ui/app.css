@@ -182,6 +182,8 @@
 
 /* the little celebration: a dialogue box like a game's */
 .celebration-scrim { -fx-background-color: rgba(27, 26, 24, 0.40); }
+/* in the end pop-up the celebration sits above the choices, not over them: no scrim */
+.celebration-inline { -fx-background-color: transparent; }
 .dialogue-box {
     -fx-background-color: -surface;
     -fx-background-radius: 16;
