@@ -165,10 +165,13 @@
     -fx-background-radius: 8;
     -fx-border-radius: 8;
     -fx-border-width: 1;
-    -fx-pref-height: 34;
-    -fx-padding: 0 10 0 10;
+    -fx-padding: 0 2 0 2;
     -fx-font-size: 14px;
 }
+/* the topic wraps onto more lines; its inner parts stay see-through and its scroll bar hidden */
+.topic .content { -fx-background-color: transparent; -fx-padding: 5 8 5 8; }
+.topic .scroll-pane, .topic .scroll-pane .viewport { -fx-background-color: transparent; }
+.topic .scroll-bar { -fx-opacity: 0; -fx-pref-width: 0; -fx-pref-height: 0; }
 
 /* the break prompt: a veil over the whole day with a card in the middle */
 .scrim { -fx-background-color: -scrim; }

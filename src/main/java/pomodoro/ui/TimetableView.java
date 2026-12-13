@@ -8,7 +8,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -84,7 +85,7 @@ final class TimetableView extends HBox {
     }
 
     private boolean typingTopic() {
-        return getScene() != null && getScene().getFocusOwner() instanceof TextField f
+        return getScene() != null && getScene().getFocusOwner() instanceof TextArea f
                 && f.getStyleClass().contains("topic");
     }
 
@@ -169,10 +170,11 @@ final class TimetableView extends HBox {
 
         Node text;
         if (b.kind() == BlockKind.FOCUS) {
-            TextField topic = topicField(b, tone.lightText);
-            if (b.duration() * PX >= 96) {
+            boolean roomy = b.duration() * PX >= 96;
+            TextArea topic = topicField(b, tone.lightText, roomy ? topicRows(height) : 1);
+            if (roomy) {
                 VBox column = new VBox(2, title, sub(b, tone.text));
-                VBox.setMargin(topic, new Insets(8, 0, 0, 0));
+                VBox.setMargin(topic, new Insets(4, 0, 0, 0));
                 column.getChildren().add(topic);
                 text = column;
             } else {
@@ -188,12 +190,14 @@ final class TimetableView extends HBox {
         }
 
         Pos align = tall ? Pos.TOP_LEFT : Pos.CENTER_LEFT;
+        HBox.setHgrow(text, Priority.ALWAYS);      // the topic field gets all the room the block has
         HBox left = new HBox(10, Icons.of(icon(b.kind()), tone.text, 16), text);
         left.setAlignment(align);
         HBox.setHgrow(left, Priority.ALWAYS);
 
         HBox right = new HBox(8);
         right.setAlignment(align);
+        right.setMinWidth(Region.USE_PREF_SIZE);    // the time and Edit never give way to the topic
         if (status == Status.ACTIVE) {
             Label now = new Label("NOW");
             now.setStyle("-fx-background-color: white; -fx-background-radius: 10; -fx-padding: 3 9 3 9;"
@@ -307,9 +311,26 @@ final class TimetableView extends HBox {
         return l;
     }
 
-    private TextField topicField(Block b, boolean lightText) {
-        TextField topic = new TextField(state.topic(b.session()));
+    /** Height of one line of topic text, and the field's padding and border above and below it. */
+    private static final double TOPIC_LINE = 17;
+    private static final double TOPIC_PAD = 12;
+
+    /** How many lines of topic fit under the title and length in a block this tall: 1 to 4 (2 in a 50 min block). */
+    static int topicRows(double blockHeight) {
+        // top padding, title and length, the gap above the field, and a little room below it
+        double free = blockHeight - 12 - 39 - 4 - 5 - TOPIC_PAD;
+        return (int) Math.max(1, Math.min(4, Math.floor(free / TOPIC_LINE)));
+    }
+
+    /**
+     * The topic of a session: as wide as the block allows, and it wraps onto more lines as the text grows,
+     * up to {@code rows}; past that it scrolls, and the tooltip shows all of it. Enter and Tab leave it.
+     */
+    private TextArea topicField(Block b, boolean lightText, int rows) {
+        TextArea topic = new TextArea(state.topic(b.session()));
         topic.getStyleClass().add("topic");
+        topic.setWrapText(rows > 1);                    // a one-line field scrolls sideways, like a text field
+        topic.setMaxWidth(Double.MAX_VALUE);
         topic.setPromptText("What will you work on?");
         topic.setAccessibleText("Topic for session " + b.session());
         topic.setStyle(lightText
@@ -317,8 +338,50 @@ final class TimetableView extends HBox {
                         + " -fx-text-fill: white; -fx-prompt-text-fill: rgba(255,255,255,0.85);"
                 : "-fx-background-color: rgba(255,255,255,0.7); -fx-border-color: rgba(0,0,0,0.32);"
                         + " -fx-text-fill: #1B1A18; -fx-prompt-text-fill: rgba(27,26,24,0.7);");
-        topic.textProperty().addListener((obs, was, now) -> state.setTopic(b.session(), now));
+        Tooltip whole = new Tooltip();
+        whole.setWrapText(true);
+        whole.setMaxWidth(360);
+        Runnable fit = () -> {
+            fitTopic(topic, rows);
+            whole.setText(topic.getText());
+            topic.setTooltip(topic.getText().isBlank() ? null : whole);
+        };
+        topic.textProperty().addListener((obs, was, now) -> {
+            String flat = now.replaceAll("[\\r\\n\\t]+", " ");   // one line of text, also when pasted
+            if (!flat.equals(now)) {
+                topic.setText(flat);
+                return;
+            }
+            state.setTopic(b.session(), now);
+            fit.run();
+        });
+        topic.widthProperty().addListener((obs, was, now) -> fitTopic(topic, rows));
+        topic.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER || e.getCode() == javafx.scene.input.KeyCode.TAB) {
+                e.consume();
+                grid.requestFocus();                     // done typing: the timetable may redraw again
+            }
+        });
+        fit.run();
         return topic;
+    }
+
+    /** Makes the field as tall as its text needs, from one line up to {@code rows}. */
+    private static void fitTopic(TextArea topic, int rows) {
+        javafx.scene.text.Text probe = new javafx.scene.text.Text(topic.getText().isEmpty() ? "x" : topic.getText());
+        probe.setFont(topic.getFont());
+        double width = topic.getWidth() - 24;
+        if (width > 0 && rows > 1) {
+            probe.setWrappingWidth(width);
+        }
+        javafx.scene.text.Text line = new javafx.scene.text.Text("x");
+        line.setFont(topic.getFont());
+        double lineHeight = line.getLayoutBounds().getHeight();
+        int lines = (int) Math.round(probe.getLayoutBounds().getHeight() / lineHeight);
+        double height = TOPIC_PAD + Math.max(TOPIC_LINE, lineHeight) * Math.max(1, Math.min(rows, lines));
+        topic.setMinHeight(height);
+        topic.setPrefHeight(height);
+        topic.setMaxHeight(height);
     }
 
     /** Text colour as inline style: a stylesheet rule would win over {@code setTextFill}. */

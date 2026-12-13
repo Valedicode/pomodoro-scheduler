@@ -88,8 +88,8 @@ class DayViewTest {
 
     @Test
     void spaceIsLeftAloneWhileTypingATopic() {
-        javafx.scene.control.TextField topic = Fx.call(
-                () -> (javafx.scene.control.TextField) view.root().lookup(".topic"));
+        javafx.scene.control.TextArea topic = Fx.call(
+                () -> (javafx.scene.control.TextArea) view.root().lookup(".topic"));
         Fx.run(topic::requestFocus);
 
         press(javafx.scene.input.KeyCode.SPACE);
