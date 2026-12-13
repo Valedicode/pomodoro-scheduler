@@ -9,34 +9,40 @@ import javafx.scene.layout.HBox;
 /** A number with minus and plus buttons. */
 final class Stepper extends HBox {
     private int value;
+    private final int min;
+    private final int max;
+    private final Label number = new Label();
+    private final Button less;
+    private final Button more;
 
     Stepper(int value, int min, int max, String lessLabel, String moreLabel, IntConsumer onChange) {
         super(6);
-        this.value = value;
+        this.min = min;
+        this.max = max;
         setAlignment(Pos.CENTER_LEFT);
 
-        Button less = round("−", lessLabel);
-        Button more = round("+", moreLabel);
-        Label number = new Label(Integer.toString(value));
+        less = round("−", lessLabel);
+        more = round("+", moreLabel);
         number.getStyleClass().add("stepper-value");
 
-        Runnable update = () -> {
-            number.setText(Integer.toString(this.value));
-            less.setDisable(this.value <= min);
-            more.setDisable(this.value >= max);
-            onChange.accept(this.value);
-        };
         less.setOnAction(e -> {
-            this.value = Math.max(min, this.value - 1);
-            update.run();
+            set(this.value - 1);
+            onChange.accept(this.value);
         });
         more.setOnAction(e -> {
-            this.value = Math.min(max, this.value + 1);
-            update.run();
+            set(this.value + 1);
+            onChange.accept(this.value);
         });
+        set(value);
+        getChildren().addAll(less, number, more);
+    }
+
+    /** Shows a new value, kept between min and max, without calling back. */
+    void set(int newValue) {
+        value = Math.max(min, Math.min(max, newValue));
+        number.setText(Integer.toString(value));
         less.setDisable(value <= min);
         more.setDisable(value >= max);
-        getChildren().addAll(less, number, more);
     }
 
     private static Button round(String symbol, String accessibleName) {
