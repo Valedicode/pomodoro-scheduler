@@ -35,7 +35,7 @@ public final class PomodoroTimer {
 
     public enum Status { TODO, ACTIVE, DONE, SKIPPED }
 
-    private final DayConfig config;
+    private DayConfig config;
     private final TimeSource time;
     private final SessionStore store;
     private final List<Runnable> listeners = new ArrayList<>();
@@ -160,6 +160,15 @@ public final class PomodoroTimer {
         }
         int total = totalSeconds();
         return total <= 0 ? 1 : Math.min(1, Math.max(0, 1 - (double) remainingSeconds() / total));
+    }
+
+    /**
+     * Swaps in a changed setup without losing the day: blocks already started keep their real times,
+     * sessions done stay counted, and everything still to come is laid out again with the new setup.
+     */
+    public void setConfig(DayConfig config) {
+        this.config = config;
+        changed();
     }
 
     public void setAdjustments(DayAdjustments adjustments) {

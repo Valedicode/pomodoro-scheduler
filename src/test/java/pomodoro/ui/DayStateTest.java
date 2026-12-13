@@ -427,4 +427,47 @@ class DayStateTest {
         assertEquals(1, celebrations.stream().filter(c -> c.kind() == DayState.CelebrationKind.DAY).count());
         assertEquals(8, celebrations.size());                      // 7 sessions, then the day (the last one is a session too)
     }
+
+    // ---- a changed setup -------------------------------------------------------------------
+
+    private DayConfig changed(java.util.function.UnaryOperator<SetupForm> edit) {
+        return edit.apply(SetupForm.from(day.config())).toConfig();
+    }
+
+    @Test
+    void updatingTheSetupKeepsTodaysProgress() {
+        day.setTopic(1, "Chapter 3");
+        day.setTopic(2, "Exercises");
+        finishNextBlock();                                       // session 1 done
+        day.timer().start();                                     // its break is running
+        int doneBefore = store.completed();
+
+        day.updateConfig(changed(f -> {
+            f.chooseFocus(25);
+            return f;
+        }));
+
+        assertEquals(doneBefore, store.completed());
+        assertEquals(State.RUNNING, day.timer().state());
+        assertEquals(BlockKind.BREAK, day.timer().current().kind());
+        assertEquals("Chapter 3", day.topic(1));
+        assertEquals("Exercises", day.topic(2));
+        assertEquals(25, day.timer().upcoming().stream()
+                .filter(b -> b.kind() == BlockKind.FOCUS).findFirst().orElseThrow().duration());
+        assertEquals(2, day.timer().next().session());
+    }
+
+    @Test
+    void updatingTheSetupKeepsTodaysAdjustments() {
+        day.toggleMeal("di");                                    // dinner skipped today only
+        day.addEvent("Call", Minutes.parse("10:00"), 30);
+
+        day.updateConfig(changed(f -> {
+            f.meals.get(1).skip = true;                          // lunch now ticked as skipped in setup
+            return f;
+        }));
+
+        assertTrue(day.adjustments().skippedMeals().containsAll(java.util.Set.of("lu", "di")));
+        assertEquals(1, day.adjustments().events().size());
+    }
 }

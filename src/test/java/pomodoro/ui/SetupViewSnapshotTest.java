@@ -35,7 +35,10 @@ class SetupViewSnapshotTest {
             try {
                 Fonts.load();
                 Theme.setDark(Boolean.getBoolean("ui.snapshot.dark"));
-                SetupView view = new SetupView(SetupForm.from(DayConfig.defaults()), config -> {});
+                // -Dui.snapshot.update=true draws it as opened from a running day: update or new schedule
+                SetupView view = Boolean.getBoolean("ui.snapshot.update")
+                        ? new SetupView(SetupForm.from(DayConfig.defaults()), config -> {}, config -> {})
+                        : new SetupView(SetupForm.from(DayConfig.defaults()), config -> {});
                 Scene scene = new Scene(view.root(), 1240, 2450);
                 scene.getStylesheets().add(App.class.getResource(App.STYLESHEET).toExternalForm());
             Theme.attach(scene);
