@@ -185,7 +185,9 @@ class DayViewTest {
         runOut();
 
         assertTrue(shown("celebration"));
-        assertTrue(shown("break-prompt"));                        // the prompt is still there underneath
+        assertTrue(shown("break-prompt"));
+        // one card: the celebration is part of the prompt, not a layer over it
+        assertTrue(Fx.call(() -> node("break-prompt").lookup("#celebration") == node("celebration")));
 
         Fx.run(() -> ((CelebrationView) node("celebration")).close());
         assertFalse(shown("celebration"));

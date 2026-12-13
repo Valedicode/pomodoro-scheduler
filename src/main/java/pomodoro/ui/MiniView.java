@@ -33,7 +33,7 @@ final class MiniView {
 
     private final DayState state;
     private final VBox root = new VBox(10);                 // the content
-    private final StackPane frame = new StackPane(root);     // the content, with the celebration over it
+    private final StackPane frame = new StackPane(root);
     private final CelebrationView celebration = new CelebrationView(true);
     private final java.util.function.Consumer<DayState.Celebration> celebrationListener = c -> celebration.play(c);
     private final Timeline ticker;
@@ -108,7 +108,10 @@ final class MiniView {
 
         VBox centre = new VBox(2, time, sub);
         centre.setAlignment(Pos.CENTER);
-        root.getChildren().addAll(head, centre, message, controls, finish, extend, expand);
+        // the celebration sits in the prompt, right above its message, instead of over the window
+        celebration.getStyleClass().add("celebration-inline");
+        celebration.visibleProperty().addListener((obs, was, shown) -> onResize.run());
+        root.getChildren().addAll(head, centre, celebration, message, controls, finish, extend, expand);
         root.setAlignment(Pos.TOP_CENTER);
         root.setPadding(new Insets(16));
         root.setPrefWidth(320);
@@ -121,7 +124,6 @@ final class MiniView {
                 () -> "-fx-font-size: " + Math.round(Math.max(30, Math.min(110, usableWidth() / 6.5))) + "px;",
                 root.widthProperty()));
 
-        frame.getChildren().add(celebration);
         state.addOnCelebrate(celebrationListener);
         Shortcuts.spaceToggles(frame, () -> act(state::toggle));
         Theme.darkProperty().addListener(new WeakChangeListener<>(themeListener));
