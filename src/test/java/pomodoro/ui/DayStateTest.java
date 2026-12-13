@@ -470,4 +470,110 @@ class DayStateTest {
         assertTrue(day.adjustments().skippedMeals().containsAll(java.util.Set.of("lu", "di")));
         assertEquals(1, day.adjustments().events().size());
     }
+
+    // ---- dragging blocks -------------------------------------------------------------------
+
+    private pomodoro.core.Block block(String title) {
+        return day.timer().plan().blocks().stream().filter(b -> b.title().equals(title)).findFirst().orElseThrow();
+    }
+
+    private pomodoro.core.Block session(int n) {
+        return day.timer().plan().blocks().stream()
+                .filter(b -> b.kind() == BlockKind.FOCUS && b.session() == n).findFirst().orElseThrow();
+    }
+
+    /** No session or break overlaps a meal, the gym, an event or leisure. */
+    private void assertNoOverlaps() {
+        Plan plan = day.timer().plan();
+        for (pomodoro.core.Block t : plan.queue()) {
+            for (pomodoro.core.Block f : plan.blocks()) {
+                if (!f.isTimed()) {
+                    assertFalse(t.start() < f.end() && f.start() < t.end(), t.title() + " overlaps " + f.title());
+                }
+            }
+        }
+    }
+
+    @Test
+    void twoSessionsSwapTheirTopicsAndLengths() {
+        day.setTopic(2, "Maths");
+        day.setTopic(3, "History");
+        day.setSessionLength(3, 30);
+
+        day.swap(session(2), session(3));
+
+        assertEquals("History", day.topic(2));
+        assertEquals("Maths", day.topic(3));
+        assertEquals(30, session(2).duration());
+        assertEquals(50, session(3).duration());
+    }
+
+    @Test
+    void aMealDroppedOnAnEarlierSessionTakesItsSpot() {
+        pomodoro.core.Block s2 = session(2);
+
+        day.swap(block("Lunch"), s2);
+
+        assertEquals(s2.start(), block("Lunch").start());
+        assertEquals(60, block("Lunch").duration());
+        assertEquals(Minutes.parse("12:30"), day.config().meals().get(1).start());     // setup is untouched
+        assertNoOverlaps();
+    }
+
+    @Test
+    void aMealDroppedOnALaterSessionEndsWhereItEnded() {
+        pomodoro.core.Block after = day.timer().plan().blocks().stream()
+                .filter(b -> b.kind() == BlockKind.FOCUS && b.start() >= Minutes.parse("13:30"))
+                .findFirst().orElseThrow();
+
+        day.swap(after, block("Lunch"));
+
+        assertEquals(after.end(), block("Lunch").end());
+        assertNoOverlaps();
+    }
+
+    @Test
+    void twoFixedBlocksTradePlaces() {
+        day.swap(block("Lunch"), block("Gym"));
+
+        assertEquals(Minutes.parse("12:30"), block("Gym").start());
+        assertEquals(Minutes.parse("18:00"), block("Lunch").end());
+        assertNoOverlaps();
+    }
+
+    @Test
+    void anEventMovesWithItsLength() {
+        day.addEvent("Call", Minutes.parse("15:00"), 30);
+
+        day.swap(block("Call"), session(2));
+
+        assertEquals(session(2).start() >= block("Call").end() || session(2).end() <= block("Call").start(), true);
+        assertEquals(30, block("Call").duration());
+        assertEquals(block("Call").start(), day.adjustments().events().getFirst().start());
+        assertNoOverlaps();
+    }
+
+    @Test
+    void breaksAndBlocksAlreadyStartedCannotBeDragged() {
+        pomodoro.core.Block firstBreak = day.timer().plan().queue().stream()
+                .filter(b -> b.kind() != BlockKind.FOCUS).findFirst().orElseThrow();
+        assertFalse(day.canDrag(firstBreak));
+        assertTrue(day.canDrag(session(1)));
+
+        day.timer().start();
+        assertFalse(day.canDrag(session(1)));
+        assertFalse(day.canSwap(session(1), session(2)));
+
+        seconds = Minutes.parse("12:45") * 60;                    // lunch has started
+        assertFalse(day.canDrag(block("Lunch")));
+    }
+
+    @Test
+    void movesSurviveAnUpdatedSetup() {
+        day.swap(block("Lunch"), block("Gym"));
+
+        day.updateConfig(SetupForm.from(day.config()).toConfig());
+
+        assertEquals(Minutes.parse("12:30"), block("Gym").start());
+    }
 }

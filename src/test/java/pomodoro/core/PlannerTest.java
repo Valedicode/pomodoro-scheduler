@@ -560,4 +560,34 @@ class PlannerTest {
         assertEquals(t("12:30"), p.queue().get(0).end());
         assertEquals(BlockKind.FOCUS, p.queue().get(1).kind());
     }
+
+    // ---- fixed blocks moved for today ----------------------------------------------------
+
+    private static DayAdjustments moved(java.util.Map<String, Integer> moves) {
+        return new DayAdjustments(NORMAL.dayType(), NORMAL.wake(), 0, false, NORMAL.skippedMeals(), List.of(), null,
+                java.util.Map.of(), moves);
+    }
+
+    @Test
+    void aMovedMealIsPlannedAtItsNewTimeAndSessionsFlowAroundIt() {
+        Plan p = plan(CFG, moved(java.util.Map.of("lu", t("11:25"))));
+
+        Block lunch = p.blocks().stream().filter(b -> b.title().equals("Lunch")).findFirst().orElseThrow();
+        assertEquals(t("11:25"), lunch.start());
+        assertEquals(t("12:25"), lunch.end());
+        assertSane(p);
+    }
+
+    @Test
+    void movedGymAndLeisureKeepTheirLength() {
+        Plan p = plan(CFG, moved(java.util.Map.of(DayAdjustments.GYM, t("13:30"), DayAdjustments.LEISURE, t("19:30"))));
+
+        Block gym = p.blocks().stream().filter(b -> b.kind() == BlockKind.GYM).findFirst().orElseThrow();
+        Block leisure = p.blocks().stream().filter(b -> b.kind() == BlockKind.LEISURE).findFirst().orElseThrow();
+        assertEquals(t("13:30"), gym.start());
+        assertEquals(90, gym.duration());
+        assertEquals(t("19:30"), leisure.start());
+        assertEquals(90, leisure.duration());
+        assertSane(p);
+    }
 }

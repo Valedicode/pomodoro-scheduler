@@ -47,6 +47,14 @@ final class TimetableView extends HBox {
 
     private java.util.function.Consumer<Block> onEdit = b -> {};
 
+    private java.util.function.BiConsumer<Block, Block> onSwap = (a, b) -> {};
+    private Block dragging;
+
+    /** Called when the user drops one block on another: the first was dragged, the second is where it went. */
+    void onSwap(java.util.function.BiConsumer<Block, Block> handler) {
+        onSwap = handler;
+    }
+
     /** Called when the user asks to edit a block (an upcoming session or a one-off event). */
     void onEdit(java.util.function.Consumer<Block> handler) {
         onEdit = handler;
@@ -214,7 +222,70 @@ final class TimetableView extends HBox {
         content.setPadding(tall ? new Insets(12, 14, 12, 14) : new Insets(0, 12, 0, 12));
         box.getChildren().add(content);
         StackPane.setAlignment(content, align);
+        draggable(box, b, radius);
         return box;
+    }
+
+    // ---- drag one block onto another to swap them -------------------------------------------
+
+    private void draggable(StackPane box, Block b, double radius) {
+        if (!state.canDrag(b)) {
+            return;
+        }
+        box.setCursor(javafx.scene.Cursor.OPEN_HAND);
+        box.setAccessibleHelp("Drag onto another block to swap the two");
+        box.setOnDragDetected(e -> {
+            if (onControl(e.getPickResult().getIntersectedNode(), box)) {
+                return;                                  // selecting text in the topic, or pressing Edit
+            }
+            javafx.scene.input.Dragboard board = box.startDragAndDrop(javafx.scene.input.TransferMode.MOVE);
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(b.title());
+            board.setContent(content);
+            javafx.scene.SnapshotParameters look = new javafx.scene.SnapshotParameters();
+            look.setFill(Color.TRANSPARENT);
+            board.setDragView(box.snapshot(look, null), e.getX(), e.getY());
+            dragging = b;
+            e.consume();
+        });
+        box.setOnDragDone(e -> dragging = null);
+
+        Region mark = new Region();
+        mark.getStyleClass().add("drop-target");
+        mark.setStyle("-fx-background-radius: " + radius + "; -fx-border-radius: " + radius + ";");
+        mark.setMouseTransparent(true);
+        box.setOnDragOver(e -> {
+            if (dragging != null && state.canSwap(dragging, b)) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.MOVE);
+            }
+            e.consume();
+        });
+        box.setOnDragEntered(e -> {
+            if (dragging != null && state.canSwap(dragging, b) && !box.getChildren().contains(mark)) {
+                box.getChildren().add(mark);
+            }
+        });
+        box.setOnDragExited(e -> box.getChildren().remove(mark));
+        box.setOnDragDropped(e -> {
+            Block from = dragging;
+            dragging = null;
+            boolean ok = from != null && state.canSwap(from, b);
+            e.setDropCompleted(ok);
+            e.consume();
+            if (ok) {
+                onSwap.accept(from, b);
+            }
+        });
+    }
+
+    /** True when the press was on the topic field or a button inside the block, not on the block itself. */
+    private static boolean onControl(Node node, Node box) {
+        for (Node n = node; n != null && n != box; n = n.getParent()) {
+            if (n instanceof javafx.scene.control.TextInputControl || n instanceof javafx.scene.control.ButtonBase) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Label sub(Block b, Color color) {

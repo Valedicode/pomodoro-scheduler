@@ -100,6 +100,7 @@ public final class DayView {
 
         this.editor = new BlockEditorView(state, this::act);
         timetable.onEdit(editor::open);
+        timetable.onSwap((dragged, target) -> act(() -> state.swap(dragged, target)));
 
         VBox left = new VBox(20, timerCard(), todayCard(), adjustCard());
         left.setMinWidth(380);

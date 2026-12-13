@@ -213,7 +213,7 @@ public final class DayState {
     public void setStart(int minutes) {
         apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
                 adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), minutes,
-                adjustments.sessionLengths()));
+                adjustments.sessionLengths(), adjustments.moved()));
     }
 
     public void pushBack() {
@@ -302,7 +302,7 @@ public final class DayState {
         }
         apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
                 adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), adjustments.startAt(),
-                lengths));
+                lengths, adjustments.moved()));
     }
 
     public void removeEvent(String id) {
@@ -315,7 +315,115 @@ public final class DayState {
     private DayAdjustments copy(DayType type, int wake, int late, boolean dropStretch, Set<String> skipped,
             List<FixedEvent> events) {
         return new DayAdjustments(type, wake, late, dropStretch, skipped, events, adjustments.startAt(),
-                adjustments.sessionLengths());
+                adjustments.sessionLengths(), adjustments.moved());
+    }
+
+    // ---- dragging blocks around ------------------------------------------------------------
+
+    /**
+     * True when the user may pick this block up and drop it on another one: a session that has not
+     * started, or a meal, the gym, an event or the leisure window that has not started yet. Breaks
+     * follow the sessions, so they are not dragged.
+     */
+    public boolean canDrag(Block b) {
+        if (b == null) {
+            return false;
+        }
+        return switch (b.kind()) {
+            case FOCUS -> timer.status(b) == PomodoroTimer.Status.TODO;
+            case MEAL, GYM, EVENT, LEISURE -> b.start() * 60 > clock.secondOfDay() && fixedId(b) != null;
+            default -> false;
+        };
+    }
+
+    /** True when {@code dragged} can be dropped on {@code target}: both can move and they are not the same block. */
+    public boolean canSwap(Block dragged, Block target) {
+        return canDrag(dragged) && canDrag(target) && !dragged.equals(target);
+    }
+
+    /**
+     * Lets two blocks trade places, for today only.
+     * <ul>
+     *   <li>Two sessions swap what belongs to them: the topic and a length set by hand. Sessions are
+     *       numbered in order, so that is the same as swapping their spots.
+     *   <li>A fixed block and a session: the fixed block moves to the session's spot (it starts where
+     *       the session started or, if it was earlier, ends where the session ended); the sessions
+     *       flow into the time it left.
+     *   <li>Two fixed blocks: the later one starts where the earlier one started, and the earlier one
+     *       ends where the later one ended.
+     * </ul>
+     * Nothing moves before now. The setup keeps its own times.
+     */
+    public void swap(Block dragged, Block target) {
+        if (!canSwap(dragged, target)) {
+            return;
+        }
+        if (dragged.kind() == BlockKind.FOCUS && target.kind() == BlockKind.FOCUS) {
+            swapSessions(dragged.session(), target.session());
+            return;
+        }
+        Block early = dragged.start() <= target.start() ? dragged : target;
+        Block late = early == dragged ? target : dragged;
+        Map<Block, Integer> moves = new HashMap<>();
+        if (late.kind() != BlockKind.FOCUS) {
+            moves.put(late, early.start());
+        }
+        if (early.kind() != BlockKind.FOCUS) {
+            moves.put(early, late.end() - early.duration());
+        }
+        moveFixed(moves);
+    }
+
+    private void swapSessions(int a, int b) {
+        String topicA = topic(a);
+        setTopic(a, topic(b));
+        setTopic(b, topicA);
+        Map<Integer, Integer> lengths = new HashMap<>(adjustments.sessionLengths());
+        Integer lengthA = lengths.remove(a);
+        Integer lengthB = lengths.remove(b);
+        if (lengthB != null) {
+            lengths.put(a, lengthB);
+        }
+        if (lengthA != null) {
+            lengths.put(b, lengthA);
+        }
+        apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                adjustments.dropStretch(), adjustments.skippedMeals(), adjustments.events(), adjustments.startAt(),
+                lengths, adjustments.moved()));
+    }
+
+    /** Moves fixed blocks to new start times (kept from now to midnight), all in one re-plan. */
+    private void moveFixed(Map<Block, Integer> moves) {
+        int earliest = (clock.secondOfDay() + 59) / 60;
+        Map<String, Integer> moved = new HashMap<>(adjustments.moved());
+        List<FixedEvent> events = new ArrayList<>(adjustments.events());
+        moves.forEach((block, wanted) -> {
+            int start = Math.max(earliest, Math.min(wanted, 24 * 60 - block.duration()));
+            String id = fixedId(block);
+            if (block.kind() == BlockKind.EVENT) {
+                events.replaceAll(e -> e.id().equals(id)
+                        ? new FixedEvent(id, e.name(), start, start + (e.end() - e.start())) : e);
+            } else {
+                moved.put(id, start);
+            }
+        });
+        apply(new DayAdjustments(adjustments.dayType(), adjustments.wake(), adjustments.lateMinutes(),
+                adjustments.dropStretch(), adjustments.skippedMeals(), events, adjustments.startAt(),
+                adjustments.sessionLengths(), moved));
+    }
+
+    /** The id a fixed block is moved by: a meal's or an event's id, or the gym's or leisure's key; null if unknown. */
+    private String fixedId(Block b) {
+        return switch (b.kind()) {
+            case MEAL -> config.meals().stream().filter(m -> m.title().equals(b.title()))
+                    .map(Meal::id).findFirst().orElse(null);
+            case GYM -> DayAdjustments.GYM;
+            case LEISURE -> DayAdjustments.LEISURE;
+            case EVENT -> adjustments.events().stream()
+                    .filter(e -> e.start() == b.start() && e.end() == b.end() && e.name().equals(b.title()))
+                    .map(FixedEvent::id).findFirst().orElse(null);
+            default -> null;
+        };
     }
 
     private void apply(DayAdjustments updated) {

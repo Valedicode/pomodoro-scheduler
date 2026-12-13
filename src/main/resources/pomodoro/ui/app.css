@@ -208,3 +208,10 @@
 .pip-current { -fx-stroke: -warn; -fx-stroke-width: 3.5; }
 .logo-track { -fx-fill: -ring-track; }
 .logo-hole { -fx-fill: -page; }
+
+/* a timetable block another block can be dropped on: outlined in ink, so it follows the theme */
+.drop-target {
+    -fx-border-color: -ink;
+    -fx-border-width: 3;
+    -fx-background-color: rgba(128, 128, 128, 0.18);
+}
