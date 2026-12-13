@@ -16,6 +16,9 @@ import javafx.scene.layout.VBox;
  * The prompt that opens when a block runs out. The user starts what comes next, or adds minutes to
  * the block that just ended (a few quick amounts, or any number). "Not now" closes it; the main
  * Start button on the timer card still works afterwards.
+ *
+ * <p>A finished session is celebrated in the same card, above the choices: the celebration and the
+ * prompt come at the same moment, so they are one thing instead of two layers fighting for the spot.
  */
 final class BreakPromptView extends StackPane {
     private static final List<Integer> QUICK = List.of(5, 10, 15);
@@ -26,6 +29,7 @@ final class BreakPromptView extends StackPane {
     private final Label warning = new Label();
     private final java.util.Map<Integer, Button> quickButtons = new java.util.LinkedHashMap<>();
     private final Button primary = new Button();
+    private final CelebrationView celebration = new CelebrationView(true);
     private int custom = 5;
 
     BreakPromptView(Runnable onStart, IntConsumer onExtend, Runnable onDismiss) {
@@ -78,7 +82,8 @@ final class BreakPromptView extends StackPane {
         later.setId("prompt-dismiss");
         later.setOnAction(e -> onDismiss.run());
 
-        VBox card = new VBox(16, title, message, primary, new Region(), extendLabel, quick, otherRow, warning, later);
+        celebration.getStyleClass().add("celebration-inline");
+        VBox card = new VBox(16, celebration, title, message, primary, new Region(), extendLabel, quick, otherRow, warning, later);
         card.getStyleClass().add("prompt-card");
         card.setMaxWidth(460);
         card.setMaxHeight(Region.USE_PREF_SIZE);
@@ -110,7 +115,17 @@ final class BreakPromptView extends StackPane {
         }
     }
 
+    /** Plays a celebration at the top of the card; it shows with the prompt that opens at the same moment. */
+    void celebrate(DayState.Celebration c) {
+        celebration.play(c);
+    }
+
+    CelebrationView celebration() {
+        return celebration;
+    }
+
     void hide() {
+        celebration.close();
         if (isVisible()) {
             primary.setDefaultButton(false);
             setVisible(false);
