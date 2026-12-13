@@ -15,7 +15,8 @@ import java.util.Set;
  * again from where they end, or from {@code now} if that is later. That is how added time, or time
  * spent waiting on the break prompt, delays the rest of the day.
  *
- * <p>Fixed blocks never move. A committed block that runs into one overlaps it.
+ * <p>Fixed blocks never move on their own; the user can move one for today ({@link DayAdjustments#moved()}).
+ * A committed block that runs into one overlaps it.
  *
  * <p>To use a gap well, in this order:
  * <ol>
@@ -117,14 +118,18 @@ public final class Planner {
         boolean fromStart = adj.startAt() != null;
         List<Anchor> anchors = new ArrayList<>();
         for (Meal m : cfg.meals()) {
-            boolean over = fromStart ? m.end() <= dayStart : m.start() < dayStart;
+            int start = adj.startOf(m.id(), m.start());
+            int end = start + m.length();
+            boolean over = fromStart ? end <= dayStart : start < dayStart;
             boolean skipped = adj.skippedMeals().contains(m.id()) || over;
             if (!skipped) {
-                anchors.add(new Anchor(BlockKind.MEAL, m.title(), m.start(), m.end(), cfg.buffer()));
+                anchors.add(new Anchor(BlockKind.MEAL, m.title(), start, end, cfg.buffer()));
             }
         }
-        if (cfg.gym().on() && !(fromStart && cfg.gym().end() <= dayStart)) {
-            anchors.add(new Anchor(BlockKind.GYM, "Gym", cfg.gym().start(), cfg.gym().end(), cfg.buffer()));
+        int gymStart = adj.startOf(DayAdjustments.GYM, cfg.gym().start());
+        int gymEnd = gymStart + cfg.gym().length();
+        if (cfg.gym().on() && !(fromStart && gymEnd <= dayStart)) {
+            anchors.add(new Anchor(BlockKind.GYM, "Gym", gymStart, gymEnd, cfg.buffer()));
         }
         for (FixedEvent e : adj.events()) {
             if (fromStart && e.end() <= dayStart) {
@@ -135,8 +140,14 @@ public final class Planner {
         if (cfg.leisure().on()) {
             Integer typeStart = adj.dayType().leisureStart();
             int start = typeStart == null ? cfg.leisure().start() : Math.min(cfg.leisure().start(), typeStart);
-            if (cfg.leisure().end() > start) {
-                anchors.add(new Anchor(BlockKind.LEISURE, "Leisure", start, cfg.leisure().end(), 0));
+            int end = cfg.leisure().end();
+            Integer movedTo = adj.moved().get(DayAdjustments.LEISURE);
+            if (movedTo != null) {                  // moved by hand: the same length, somewhere else
+                end = Math.min(24 * 60, movedTo + (end - start));
+                start = movedTo;
+            }
+            if (end > start) {
+                anchors.add(new Anchor(BlockKind.LEISURE, "Leisure", start, end, 0));
             }
         }
         anchors.sort(Comparator.comparingInt(Anchor::start));
